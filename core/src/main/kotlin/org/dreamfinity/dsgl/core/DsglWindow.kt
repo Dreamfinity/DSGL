@@ -3,6 +3,7 @@ package org.dreamfinity.dsgl.core
 import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.dsl.*
 import org.dreamfinity.dsgl.core.hooks.ComponentHookRuntime
+import org.dreamfinity.dsgl.core.hooks.HookOwner
 import org.dreamfinity.dsgl.core.hooks.HookRenderSessionMode
 import org.dreamfinity.dsgl.core.host.DsglWindowHost
 import java.time.Instant
@@ -16,7 +17,7 @@ import java.time.ZoneId
  * Use [state] for window-owned state and [UiScope] hooks for component-local state.
  * This class is expected to be used on the client/UI thread of the host platform.
  */
-abstract class DsglWindow {
+abstract class DsglWindow : HookOwner() {
     private var invalidator: (() -> Unit)? = null
     private val componentHookRuntime: ComponentHookRuntime = ComponentHookRuntime()
 
@@ -122,9 +123,9 @@ abstract class DsglWindow {
         componentHookRuntime.disposeAll()
     }
 
-    internal fun onHookStateChanged() {
+    override fun onHookStateChanged() {
         invalidate()
     }
 
-    internal fun hookRuntime(): ComponentHookRuntime = componentHookRuntime
+    override fun hookRuntime(): ComponentHookRuntime = componentHookRuntime
 }

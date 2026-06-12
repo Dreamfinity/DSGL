@@ -9,7 +9,7 @@ This page focuses on failures and confusing behaviour that are common in the cur
 Typical message:
 
 - `Hook usage outside active component render is not allowed.`
-- `Hook APIs require a UiScope owned by a DsglWindow render session.`
+- `Hook APIs require a UiScope owned by a HookOwner render session.`
 
 Why it happens:
 

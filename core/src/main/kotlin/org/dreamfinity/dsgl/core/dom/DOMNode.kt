@@ -9,6 +9,7 @@ import org.dreamfinity.dsgl.core.dom.text.ResolvedTextMetrics
 import org.dreamfinity.dsgl.core.dsl.*
 import org.dreamfinity.dsgl.core.event.*
 import org.dreamfinity.dsgl.core.font.*
+import org.dreamfinity.dsgl.core.hooks.ComponentInstanceId
 import org.dreamfinity.dsgl.core.hooks.ref.ElementHandle
 import org.dreamfinity.dsgl.core.hooks.ref.RefTarget
 import org.dreamfinity.dsgl.core.render.RenderCommand
@@ -180,6 +181,7 @@ abstract class DOMNode(
 
     val children: MutableList<DOMNode> = mutableListOf()
     var parent: DOMNode? = null
+    internal var ownerComponent: ComponentInstanceId? = null
     var bounds: Rect = Rect(0, 0, 0, 0)
     var width: Int? = null
     var height: Int? = null
@@ -1474,6 +1476,7 @@ abstract class DOMNode(
 
     internal fun syncBaseFrom(template: DOMNode) {
         key = template.key
+        ownerComponent = template.ownerComponent
         width = template.width
         height = template.height
         minWidth = template.minWidth

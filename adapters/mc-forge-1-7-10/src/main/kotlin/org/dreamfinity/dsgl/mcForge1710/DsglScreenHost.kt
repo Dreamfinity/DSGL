@@ -768,6 +768,7 @@ abstract class DsglScreenHost(
         hoverTarget = null
         releaseDragCapture()
         lastFrameNanos = 0L
+        systemPortalHost.disposeHookRuntime()
         window.disposeHookRuntime()
         window.onClose()
         super.onGuiClosed()

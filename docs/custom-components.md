@@ -117,7 +117,7 @@ fun UiScope.expandableNote(title: String, note: String) {
 
 Hook constraints still apply:
 
-- hook calls must run in a `UiScope` owned by a `DsglWindow` render session
+- hook calls must run in a `UiScope` owned by a `HookOwner` render session (your `DsglWindow`)
 - storage-backed hooks require delegated `by` syntax
 
 See [Hooks](hooks.md) and [State and reactivity](state-reactivity.md) for runtime details.

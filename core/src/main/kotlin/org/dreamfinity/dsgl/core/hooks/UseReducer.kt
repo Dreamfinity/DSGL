@@ -1,25 +1,24 @@
 package org.dreamfinity.dsgl.core.hooks
 
-import org.dreamfinity.dsgl.core.DsglWindow
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import kotlin.reflect.KClass
 
 fun <S, A> UiScope.useReducer(initialState: S, reducer: (S, A) -> S): Pair<S, (A) -> Unit> =
-    requireHookOwnerWindow().useReducer(initialState = initialState, reducer = reducer)
+    requireHookOwner().useReducer(initialState = initialState, reducer = reducer)
 
-internal fun <S, A> DsglWindow.useReducer(initialState: S, reducer: (S, A) -> S): Pair<S, (A) -> Unit> =
+internal fun <S, A> HookOwner.useReducer(initialState: S, reducer: (S, A) -> S): Pair<S, (A) -> Unit> =
     createReducerHookPair(
-        window = this,
+        owner = this,
         initialState = initialState,
         reducer = reducer,
     )
 
 internal fun <S, A> createReducerHookPair(
-    window: DsglWindow,
+    owner: HookOwner,
     initialState: S,
     reducer: (S, A) -> S,
 ): Pair<S, (A) -> Unit> {
-    val runtime = window.hookRuntime()
+    val runtime = owner.hookRuntime()
     val signature =
         HookSignatures.reducer(
             stateClass = reducerStateClassOf(initialState),
@@ -33,7 +32,7 @@ internal fun <S, A> createReducerHookPair(
             expectedRawType = HookStateCell::class.java,
         ) {
             HookStateCell(initialState) {
-                window.onHookStateChanged()
+                owner.onHookStateChanged()
             }
         }
     val stateCell = resolved.value

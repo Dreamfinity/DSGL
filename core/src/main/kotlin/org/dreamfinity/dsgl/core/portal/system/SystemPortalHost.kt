@@ -6,11 +6,13 @@ import org.dreamfinity.dsgl.core.colorpicker.internal.ColorPickerPopupMount
 import org.dreamfinity.dsgl.core.colorpicker.internal.ColorPickerPopupPortalNode
 import org.dreamfinity.dsgl.core.colorpicker.internal.SystemColorPickerPortalService
 import org.dreamfinity.dsgl.core.dom.DOMNode
+import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
 import org.dreamfinity.dsgl.core.dom.elements.SingleLineInputNode
 import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.event.FocusManager
 import org.dreamfinity.dsgl.core.event.MouseButton
+import org.dreamfinity.dsgl.core.hooks.DomainHookRenderBuild
 import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.inspector.InspectorPanelState
 import org.dreamfinity.dsgl.core.inspector.internal.SystemInspectorPortalNode
@@ -60,6 +62,12 @@ class SystemPortalHost(
             root = rootNode,
             styleScope = StyleApplicationScope.System,
         )
+    private val hookBuild: DomainHookRenderBuild =
+        DomainHookRenderBuild(
+            rootFactory = { ContainerNode(stackLayout = true).also { it.key = "dsgl-system-hook-root" } },
+            styleScope = StyleApplicationScope.System,
+            buildBlock = { systemHookCanary() },
+        )
     private var frameContext: SystemPortalFrameContext =
         SystemPortalFrameContext(
             inspectedRoot = null,
@@ -79,6 +87,7 @@ class SystemPortalHost(
 
     init {
         portalEntries.forEach(portalHost::register)
+        rootNode.setHookRoot(hookBuild.root)
     }
 
     fun systemInspectorColorPickerService(): SystemColorPickerPortalService = colorPickerEntry
@@ -173,6 +182,7 @@ class SystemPortalHost(
         knownViewportWidth = width.coerceAtLeast(1)
         knownViewportHeight = height.coerceAtLeast(1)
         rootNode.setViewportBounds(width, height)
+        hookBuild.rebuildIfDirty()
         tree.render(ctx, width, height)
     }
 
@@ -216,11 +226,16 @@ class SystemPortalHost(
 
     override fun clearRefs() {
         tree.clearRefs()
+        hookBuild.clearRefs()
         transientOwnershipRegistry.clear()
         colorPickerEntry.close()
         systemSelectPortal.close()
         portalEntries.forEach { it.syncPlacement(knownViewportWidth, knownViewportHeight) }
         domInputRouter.clear()
+    }
+
+    fun disposeHookRuntime() {
+        hookBuild.dispose()
     }
 
     internal fun debugEntryState(id: SystemPortalEntryId): SystemPortalEntryState? = entryRegistry.entry(id)?.state

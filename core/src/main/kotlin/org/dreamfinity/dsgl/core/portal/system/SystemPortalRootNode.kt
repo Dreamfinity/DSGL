@@ -39,6 +39,7 @@ internal class SystemPortalRootNode(
             key = "dsgl-system-portal-transient-lane",
             laneStyleType = "dsgl-system-portal-transient-lane",
         )
+    private var hookRootNode: DOMNode? = null
 
     init {
         panelLaneNode.parent = this
@@ -59,6 +60,21 @@ internal class SystemPortalRootNode(
     internal fun setLaneChildren(panelNodes: List<DOMNode>, transientNodes: List<DOMNode>) {
         reconcileLane(panelLaneNode, panelNodes)
         reconcileLane(transientLaneNode, transientNodes)
+    }
+
+    /** Mounts the System-domain hook subtree root once; its identity is stable across reconciliation. */
+    internal fun setHookRoot(node: DOMNode) {
+        val existing = hookRootNode
+        if (existing === node) {
+            return
+        }
+        if (existing != null) {
+            children.remove(existing)
+            existing.parent = null
+        }
+        hookRootNode = node
+        node.parent = this
+        children += node
     }
 
     internal fun mountedLaneNodes(lane: SystemPortalLane): List<DOMNode> =
@@ -97,6 +113,13 @@ internal class SystemPortalRootNode(
         }
         panelLaneNode.render(ctx, bounds.x, bounds.y, bounds.width, bounds.height)
         transientLaneNode.render(ctx, bounds.x, bounds.y, bounds.width, bounds.height)
+        hookRootNode?.let { hookRoot ->
+            if (hookRoot.children.isEmpty()) {
+                hookRoot.render(ctx, 0, 0, 0, 0)
+            } else {
+                hookRoot.render(ctx, bounds.x, bounds.y, bounds.width, bounds.height)
+            }
+        }
     }
 
     override fun defaultForegroundColor(): Int = DsglColors.TEXT

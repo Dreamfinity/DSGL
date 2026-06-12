@@ -6,11 +6,11 @@ Hook behaviour depends on the window render lifecycle and the per-window hook ru
 
 Practical rules:
 
-- Hook APIs are valid only inside a `UiScope` that belongs to a `DsglWindow` render session
-- In practice, call hooks from `ui { ... }` inside `DsglWindow.render()`
+- Hook APIs are valid only inside a `UiScope` that belongs to a `HookOwner` render session
+- In practice, call hooks from `ui { ... }` inside `DsglWindow.render()` (a `DsglWindow` is a `HookOwner`)
 - Calling hook APIs outside an active render session fails with a runtime error
-- Calling hook APIs from a `UiScope` not owned by a window (for example top-level `ui { ... }`) fails with:
-  `Hook APIs require a UiScope owned by a DsglWindow render session
+- Calling hook APIs from a `UiScope` not owned by a `HookOwner` (for example top-level `ui { ... }`) fails with:
+  `Hook APIs require a UiScope owned by a HookOwner render session.`
 
 ## Runtime ordering and identity rules
 

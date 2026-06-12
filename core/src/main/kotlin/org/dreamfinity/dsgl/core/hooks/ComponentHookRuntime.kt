@@ -1082,6 +1082,14 @@ internal class ComponentHookRuntime {
             ?: throw HookUsageException("Hook runtime has no active component frame.")
     }
 
+    /**
+     * Top-of-stack component id during an active render build, or null when no build is active.
+     *
+     * Used by [org.dreamfinity.dsgl.core.dsl.UiScope.add] to stamp the owning component onto emitted node.
+     * Unlike [currentFrame] this never throws outside a render.
+     */
+    internal fun currentComponentId(): ComponentInstanceId? = componentStack.lastOrNull()?.componentId
+
     private fun currentFrameForHookResolution(): ComponentFrame {
         currentInferenceLeafCallSite = null
         prepareInferredComponentFramesForHookResolution()

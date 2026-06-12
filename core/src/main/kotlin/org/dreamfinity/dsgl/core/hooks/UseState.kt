@@ -1,6 +1,5 @@
 package org.dreamfinity.dsgl.core.hooks
 
-import org.dreamfinity.dsgl.core.DsglWindow
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import kotlin.ExperimentalStdlibApi
 import kotlin.reflect.KProperty
@@ -25,11 +24,11 @@ internal class HookStateCell<T>(
 class StateHookDelegate<T>
     @PublishedApi
     internal constructor(
-        private val window: DsglWindow,
+        private val owner: HookOwner,
         private val initial: T,
         private val signature: HookSignature,
     ) {
-        private val runtime = window.hookRuntime()
+        private val runtime = owner.hookRuntime()
         private val bindingToken = runtime.registerStorageBackedHookCandidate("useState")
         private var boundCell: HookStateCell<T>? = null
 
@@ -43,7 +42,7 @@ class StateHookDelegate<T>
                     expectedRawType = HookStateCell::class.java,
                 ) {
                     HookStateCell(initial) {
-                        window.onHookStateChanged()
+                        owner.onHookStateChanged()
                     }
                 }
             boundCell = resolved.value
@@ -67,18 +66,18 @@ class StateHookDelegate<T>
 
 @OptIn(ExperimentalStdlibApi::class)
 inline fun <reified T> UiScope.useState(initial: T): StateHookDelegate<T> =
-    createStateHookDelegate(window = requireHookOwnerWindow(), initial = initial)
+    createStateHookDelegate(owner = requireHookOwner(), initial = initial)
 
 @PublishedApi
 @OptIn(ExperimentalStdlibApi::class)
-internal inline fun <reified T> DsglWindow.useState(initial: T): StateHookDelegate<T> =
-    createStateHookDelegate(window = this, initial = initial)
+internal inline fun <reified T> HookOwner.useState(initial: T): StateHookDelegate<T> =
+    createStateHookDelegate(owner = this, initial = initial)
 
 @PublishedApi
 @OptIn(ExperimentalStdlibApi::class)
-internal inline fun <reified T> createStateHookDelegate(window: DsglWindow, initial: T): StateHookDelegate<T> =
+internal inline fun <reified T> createStateHookDelegate(owner: HookOwner, initial: T): StateHookDelegate<T> =
     StateHookDelegate(
-        window = window,
+        owner = owner,
         initial = initial,
         signature = HookSignatures.state(typeOf<T>()),
     )

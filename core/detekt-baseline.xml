@@ -109,7 +109,7 @@
     <ID>LongMethod:DOMNode.kt$DOMNode$fun scrollContainerState(): ScrollContainerState</ID>
     <ID>LongMethod:DOMNode.kt$DOMNode$internal fun applyComputedStyle(style: ComputedStyle): NodeStyleApplyResult</ID>
     <ID>LongMethod:DOMNode.kt$DOMNode$internal fun syncBaseFrom(template: DOMNode)</ID>
-    <ID>LongMethod:DndHooks.kt$internal fun DsglWindow.useSortable( id: String, nodeKey: Any = id, containerId: String, items: List&lt;String>, data: Any? = null, previewMode: DragPreviewMode = DragPreviewMode.ORIGINAL, hideSourceWhileDragging: Boolean = true, ): Sortable</ID>
+    <ID>LongMethod:DndHooks.kt$internal fun HookOwner.useSortable( id: String, nodeKey: Any = id, containerId: String, items: List&lt;String>, data: Any? = null, previewMode: DragPreviewMode = DragPreviewMode.ORIGINAL, hideSourceWhileDragging: Boolean = true, ): Sortable</ID>
     <ID>LongMethod:DomTree.kt$DomTree$fun paint(ctx: UiMeasureContext, applyStyles: Boolean = true): List&lt;RenderCommand></ID>
     <ID>LongMethod:DssParser.kt$DssParser$@Suppress("ThrowsCount") private fun parseDeclarations( sourceName: String, text: String, fromIndex: Int, declarations: StyleDeclarations, rootVars: MutableMap&lt;String, String>, allowVariables: Boolean, warnings: ParseWarnings, ): Int</ID>
     <ID>LongMethod:InlineLayoutTests.kt$InlineLayoutTests$private fun createDisplayInlineScenario(rootWidth: Int, inlineContentWidth: Int): Pair&lt;ContainerNode, ContainerNode></ID>
@@ -421,7 +421,7 @@
     <ID>TooManyFunctions:DOMNode.kt$DOMNode</ID>
     <ID>TooManyFunctions:DefaultDndEngine.kt$DefaultDndEngine : DndEngine</ID>
     <ID>TooManyFunctions:DomTree.kt$DomTree</ID>
-    <ID>TooManyFunctions:DsglWindow.kt$DsglWindow</ID>
+    <ID>TooManyFunctions:DsglWindow.kt$DsglWindow : HookOwner</ID>
     <ID>TooManyFunctions:EventBus.kt$EventBus</ID>
     <ID>TooManyFunctions:FocusManager.kt$FocusManager</ID>
     <ID>TooManyFunctions:FontRegistry.kt$FontRegistry</ID>

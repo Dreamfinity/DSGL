@@ -1,7 +1,7 @@
 package org.dreamfinity.dsgl.core.dnd
 
-import org.dreamfinity.dsgl.core.DsglWindow
 import org.dreamfinity.dsgl.core.dsl.UiScope
+import org.dreamfinity.dsgl.core.hooks.HookOwner
 import org.dreamfinity.dsgl.core.hooks.ref.ElementHandle
 import org.dreamfinity.dsgl.core.hooks.ref.useRef
 import org.dreamfinity.dsgl.core.hooks.useEffect
@@ -27,14 +27,14 @@ private data class SortableBindingKey(
     val nodeKey: Any,
 )
 
-private val sortableStateByWindow: WeakHashMap<DsglWindow, SortableWindowState> = WeakHashMap()
+private val sortableStateByWindow: WeakHashMap<HookOwner, SortableWindowState> = WeakHashMap()
 
-private fun sortableWindowState(window: DsglWindow): SortableWindowState =
+private fun sortableWindowState(window: HookOwner): SortableWindowState =
     sortableStateByWindow.getOrPut(window) {
         SortableWindowState()
     }
 
-private fun sortableState(window: DsglWindow, containerId: String): SortableState {
+private fun sortableState(window: HookOwner, containerId: String): SortableState {
     val state = sortableWindowState(window)
     val record =
         state.byContainerId.getOrPut(containerId) {
@@ -44,7 +44,7 @@ private fun sortableState(window: DsglWindow, containerId: String): SortableStat
     return record.state
 }
 
-private fun retainSortableContainer(window: DsglWindow, containerId: String, renderState: SortableState) {
+private fun retainSortableContainer(window: HookOwner, containerId: String, renderState: SortableState) {
     val state = sortableWindowState(window)
     val existing = state.byContainerId[containerId]
     if (existing == null) {
@@ -59,7 +59,7 @@ private fun retainSortableContainer(window: DsglWindow, containerId: String, ren
     pruneUnboundSortableContainers(state = state, keepContainerId = containerId)
 }
 
-private fun releaseSortableContainer(window: DsglWindow, containerId: String) {
+private fun releaseSortableContainer(window: HookOwner, containerId: String) {
     val state = sortableStateByWindow[window] ?: return
     val record = state.byContainerId[containerId] ?: return
     record.activeHookCount = (record.activeHookCount - 1).coerceAtLeast(0)
@@ -100,7 +100,7 @@ fun UiScope.useDraggable(
     onDrag: ((DragEvent) -> Unit)? = null,
     onDragEnd: ((DragEndEvent) -> Unit)? = null,
 ): Draggable =
-    requireHookOwnerWindow().useDraggable(
+    requireHookOwner().useDraggable(
         id = id,
         nodeKey = nodeKey,
         type = type,
@@ -114,7 +114,7 @@ fun UiScope.useDraggable(
         onDragEnd = onDragEnd,
     )
 
-internal fun DsglWindow.useDraggable(
+internal fun HookOwner.useDraggable(
     id: String,
     nodeKey: Any = id,
     type: String = "default",
@@ -182,7 +182,7 @@ fun UiScope.useDroppable(
     onDragEnter: ((DragEnterEvent, ActiveDrag?) -> Unit)? = null,
     onDragLeave: ((DragLeaveEvent, ActiveDrag?) -> Unit)? = null,
 ): Droppable =
-    requireHookOwnerWindow().useDroppable(
+    requireHookOwner().useDroppable(
         id = id,
         nodeKey = nodeKey,
         accepts = accepts,
@@ -192,7 +192,7 @@ fun UiScope.useDroppable(
         onDragLeave = onDragLeave,
     )
 
-internal fun DsglWindow.useDroppable(
+internal fun HookOwner.useDroppable(
     id: String,
     nodeKey: Any = id,
     accepts: (ActiveDrag) -> Boolean = { true },
@@ -246,7 +246,7 @@ fun UiScope.useSortable(
     previewMode: DragPreviewMode = DragPreviewMode.ORIGINAL,
     hideSourceWhileDragging: Boolean = true,
 ): Sortable =
-    requireHookOwnerWindow().useSortable(
+    requireHookOwner().useSortable(
         id = id,
         nodeKey = nodeKey,
         containerId = containerId,
@@ -256,7 +256,7 @@ fun UiScope.useSortable(
         hideSourceWhileDragging = hideSourceWhileDragging,
     )
 
-internal fun DsglWindow.useSortable(
+internal fun HookOwner.useSortable(
     id: String,
     nodeKey: Any = id,
     containerId: String,
@@ -356,7 +356,7 @@ internal fun DsglWindow.useSortable(
 }
 
 fun UiScope.useDragDropMonitor(callbacks: DragDropMonitorCallbacks) {
-    requireHookOwnerWindow().hookRuntime().withComponentInstance(componentName = "useDragDropMonitor") {
+    requireHookOwner().hookRuntime().withComponentInstance(componentName = "useDragDropMonitor") {
         val callbackRef by useRef(callbacks)
         callbackRef.current = callbacks
         useEffect {

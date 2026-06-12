@@ -1,6 +1,5 @@
 package org.dreamfinity.dsgl.core.hooks
 
-import org.dreamfinity.dsgl.core.DsglWindow
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import kotlin.ExperimentalStdlibApi
 import kotlin.reflect.KProperty
@@ -27,13 +26,13 @@ internal class MemoHookCell<T>(
 class MemoHookDelegate<T>
     @PublishedApi
     internal constructor(
-        private val window: DsglWindow,
+        private val owner: HookOwner,
         private val hookName: String,
         private val deps: List<Any?>,
         private val compute: () -> T,
         private val signature: HookSignature,
     ) {
-        private val runtime = window.hookRuntime()
+        private val runtime = owner.hookRuntime()
         private val bindingToken = runtime.registerStorageBackedHookCandidate(hookName)
         private var boundCell: MemoHookCell<T>? = null
 
@@ -65,7 +64,7 @@ class MemoHookDelegate<T>
 @OptIn(ExperimentalStdlibApi::class)
 inline fun <reified T> UiScope.useMemo(vararg deps: Any?, noinline compute: () -> T): MemoHookDelegate<T> =
     createMemoHookDelegate(
-        window = requireHookOwnerWindow(),
+        owner = requireHookOwner(),
         hookName = "useMemo",
         deps = deps.toList(),
         compute = compute,
@@ -75,7 +74,7 @@ inline fun <reified T> UiScope.useMemo(vararg deps: Any?, noinline compute: () -
 @OptIn(ExperimentalStdlibApi::class)
 inline fun <reified T> UiScope.useMemo(noinline compute: () -> T): MemoHookDelegate<T> =
     createMemoHookDelegate(
-        window = requireHookOwnerWindow(),
+        owner = requireHookOwner(),
         hookName = "useMemo",
         deps = emptyList(),
         compute = compute,
@@ -85,7 +84,7 @@ inline fun <reified T> UiScope.useMemo(noinline compute: () -> T): MemoHookDeleg
 @OptIn(ExperimentalStdlibApi::class)
 inline fun <reified F : Any> UiScope.useCallback(vararg deps: Any?, noinline factory: () -> F): MemoHookDelegate<F> =
     createMemoHookDelegate(
-        window = requireHookOwnerWindow(),
+        owner = requireHookOwner(),
         hookName = "useCallback",
         deps = deps.toList(),
         compute = factory,
@@ -94,9 +93,9 @@ inline fun <reified F : Any> UiScope.useCallback(vararg deps: Any?, noinline fac
 
 @PublishedApi
 @OptIn(ExperimentalStdlibApi::class)
-internal inline fun <reified T> DsglWindow.useMemo(vararg deps: Any?, noinline compute: () -> T): MemoHookDelegate<T> =
+internal inline fun <reified T> HookOwner.useMemo(vararg deps: Any?, noinline compute: () -> T): MemoHookDelegate<T> =
     createMemoHookDelegate(
-        window = this,
+        owner = this,
         hookName = "useMemo",
         deps = deps.toList(),
         compute = compute,
@@ -105,9 +104,9 @@ internal inline fun <reified T> DsglWindow.useMemo(vararg deps: Any?, noinline c
 
 @PublishedApi
 @OptIn(ExperimentalStdlibApi::class)
-internal inline fun <reified T> DsglWindow.useMemo(noinline compute: () -> T): MemoHookDelegate<T> =
+internal inline fun <reified T> HookOwner.useMemo(noinline compute: () -> T): MemoHookDelegate<T> =
     createMemoHookDelegate(
-        window = this,
+        owner = this,
         hookName = "useMemo",
         deps = emptyList(),
         compute = compute,
@@ -116,12 +115,12 @@ internal inline fun <reified T> DsglWindow.useMemo(noinline compute: () -> T): M
 
 @PublishedApi
 @OptIn(ExperimentalStdlibApi::class)
-internal inline fun <reified F : Any> DsglWindow.useCallback(
+internal inline fun <reified F : Any> HookOwner.useCallback(
     vararg deps: Any?,
     noinline factory: () -> F,
 ): MemoHookDelegate<F> =
     createMemoHookDelegate(
-        window = this,
+        owner = this,
         hookName = "useCallback",
         deps = deps.toList(),
         compute = factory,
@@ -130,14 +129,14 @@ internal inline fun <reified F : Any> DsglWindow.useCallback(
 
 @PublishedApi
 internal fun <T> createMemoHookDelegate(
-    window: DsglWindow,
+    owner: HookOwner,
     hookName: String,
     deps: List<Any?>,
     compute: () -> T,
     signature: HookSignature,
 ): MemoHookDelegate<T> =
     MemoHookDelegate(
-        window = window,
+        owner = owner,
         hookName = hookName,
         deps = deps,
         compute = compute,

@@ -1,8 +1,8 @@
 package org.dreamfinity.dsgl.core.hooks.ref
 
-import org.dreamfinity.dsgl.core.DsglWindow
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.hooks.HookEntryKind
+import org.dreamfinity.dsgl.core.hooks.HookOwner
 import org.dreamfinity.dsgl.core.hooks.HookSignature
 import org.dreamfinity.dsgl.core.hooks.HookSignatures
 import kotlin.ExperimentalStdlibApi
@@ -32,11 +32,11 @@ fun <T : Any> createRef(initial: T? = null): Ref<T> = RefObject(initial)
 class RefHookDelegate<T : Any>
     @PublishedApi
     internal constructor(
-        private val window: DsglWindow,
+        private val owner: HookOwner,
         private val initial: T?,
         private val signature: HookSignature,
     ) {
-        private val runtime = window.hookRuntime()
+        private val runtime = owner.hookRuntime()
         private val bindingToken = runtime.registerStorageBackedHookCandidate("useRef")
         private var boundRef: Ref<T>? = null
 
@@ -66,21 +66,18 @@ class RefHookDelegate<T : Any>
 
 @OptIn(ExperimentalStdlibApi::class)
 inline fun <reified T : Any> UiScope.useRef(initial: T? = null): RefHookDelegate<T> =
-    createRefHookDelegate(window = requireHookOwnerWindow(), initial = initial)
+    createRefHookDelegate(owner = requireHookOwner(), initial = initial)
 
 @PublishedApi
 @OptIn(ExperimentalStdlibApi::class)
-internal inline fun <reified T : Any> DsglWindow.useRef(initial: T? = null): RefHookDelegate<T> =
-    createRefHookDelegate(window = this, initial = initial)
+internal inline fun <reified T : Any> HookOwner.useRef(initial: T? = null): RefHookDelegate<T> =
+    createRefHookDelegate(owner = this, initial = initial)
 
 @PublishedApi
 @OptIn(ExperimentalStdlibApi::class)
-internal inline fun <reified T : Any> createRefHookDelegate(
-    window: DsglWindow,
-    initial: T? = null,
-): RefHookDelegate<T> =
+internal inline fun <reified T : Any> createRefHookDelegate(owner: HookOwner, initial: T? = null): RefHookDelegate<T> =
     RefHookDelegate(
-        window = window,
+        owner = owner,
         initial = initial,
         signature = HookSignatures.ref(typeOf<T>()),
     )
