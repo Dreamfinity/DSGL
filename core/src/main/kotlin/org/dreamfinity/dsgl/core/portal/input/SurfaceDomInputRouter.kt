@@ -18,6 +18,7 @@ import org.dreamfinity.dsgl.core.event.MouseMoveEvent
 import org.dreamfinity.dsgl.core.event.MouseOverEvent
 import org.dreamfinity.dsgl.core.event.MouseUpEvent
 import org.dreamfinity.dsgl.core.event.MouseWheelEvent
+import kotlin.math.abs
 
 class SurfaceDomInputRouter(
     private val rootProvider: () -> DOMNode?,
@@ -28,6 +29,8 @@ class SurfaceDomInputRouter(
     private var activeTarget: DOMNode? = null
     private var pressedButton: MouseButton? = null
     private var draggedSincePress: Boolean = false
+    private var pressX: Int = 0
+    private var pressY: Int = 0
     private var lastMoveX: Int = Int.MIN_VALUE
     private var lastMoveY: Int = Int.MIN_VALUE
 
@@ -55,7 +58,7 @@ class SurfaceDomInputRouter(
             EventBus.post(move)
             val button = pressedButton
             if (button != null) {
-                draggedSincePress = true
+                markDraggedIfBeyondThreshold(mouseX, mouseY)
                 val drag = MouseDragEvent(prevX, prevY, dx, dy, button)
                 drag.target = pointerCapture.target ?: hoverTarget
                 EventBus.post(drag)
@@ -100,6 +103,8 @@ class SurfaceDomInputRouter(
         }
         pressedButton = button
         draggedSincePress = false
+        pressX = mouseX
+        pressY = mouseY
         lastMoveX = mouseX
         lastMoveY = mouseY
         return true
@@ -399,5 +404,16 @@ class SurfaceDomInputRouter(
         event.target = target
         EventBus.post(event)
         target.onmouseover?.invoke(event)
+    }
+
+    private fun markDraggedIfBeyondThreshold(mouseX: Int, mouseY: Int) {
+        if (draggedSincePress) return
+        if (abs(mouseX - pressX) > CLICK_DRAG_THRESHOLD_PX || abs(mouseY - pressY) > CLICK_DRAG_THRESHOLD_PX) {
+            draggedSincePress = true
+        }
+    }
+
+    private companion object {
+        private const val CLICK_DRAG_THRESHOLD_PX: Int = 3
     }
 }

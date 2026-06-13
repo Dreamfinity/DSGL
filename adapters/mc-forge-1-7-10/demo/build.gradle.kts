@@ -24,6 +24,7 @@ val perfDebug: String by project
 val dsglDomainDebug: String by project
 val dsglDomainControls: String by project
 val dsglColorPickerDebugCounters: String by project
+val inspectorDeclarative: String by project
 val hotReloadAgentLibraryName: String? by project
 
 val baseModMetadataTokens =
@@ -113,6 +114,7 @@ tasks {
                 "-Ddsgl.domain.debug=$dsglDomainDebug",
                 "-Ddsgl.domain.controls=$dsglDomainControls",
                 "-Ddsgl.colorPicker.debugCounters=$dsglColorPickerDebugCounters",
+                "-Ddsgl.inspector.declarative=$inspectorDeclarative",
             )
 
         if (hotReload.toBoolean()) {

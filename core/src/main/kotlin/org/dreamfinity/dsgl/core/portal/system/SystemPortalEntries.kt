@@ -50,6 +50,14 @@ internal data class SystemPortalFrameContext(
     val inspectorPointerCaptured: Boolean,
 )
 
+internal interface HookDrivenSystemPortalEntry {
+    fun rebuildHooksIfDirty()
+
+    fun clearHookRefs()
+
+    fun disposeHooks()
+}
+
 internal interface SystemPortalEntry {
     val state: SystemPortalEntryState
     val node: DOMNode

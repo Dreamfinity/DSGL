@@ -15,6 +15,8 @@ import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.hooks.DomainHookRenderBuild
 import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.inspector.InspectorPanelState
+import org.dreamfinity.dsgl.core.inspector.declarative.DeclarativeInspectorPortalEntry
+import org.dreamfinity.dsgl.core.inspector.inspectorFloatingPanelStyle
 import org.dreamfinity.dsgl.core.inspector.internal.SystemInspectorPortalNode
 import org.dreamfinity.dsgl.core.portal.DomainPortalServices
 import org.dreamfinity.dsgl.core.portal.DomainSurfaceHost
@@ -38,7 +40,16 @@ class SystemPortalHost(
     override val surface: ScreenDomainSurface = ScreenDomainSurfaces.SystemPortal
 
     private val rootNode: SystemPortalRootNode = SystemPortalRootNode()
-    private val inspectorEntry: SystemPortalEntry = InspectorPortalEntry(inspectorController)
+
+    private val inspectorDeclarative: Boolean =
+        java.lang.Boolean
+            .getBoolean("dsgl.inspector.declarative")
+    private val inspectorEntry: SystemPortalEntry =
+        if (inspectorDeclarative) {
+            DeclarativeInspectorPortalEntry(inspectorController)
+        } else {
+            InspectorPortalEntry(inspectorController)
+        }
     private val colorPickerEntry: ColorPickerPortalEntry = ColorPickerPortalEntry()
     private val colorPickerTransientEntry: SystemPortalEntry = ColorPickerTransientPortalEntry(colorPickerEntry)
     private val entryRegistry: SystemPortalEntryRegistry =
@@ -68,6 +79,8 @@ class SystemPortalHost(
             styleScope = StyleApplicationScope.System,
             buildBlock = { systemHookCanary() },
         )
+    private val hookDrivenEntries: List<HookDrivenSystemPortalEntry> =
+        entryRegistry.allEntries().filterIsInstance<HookDrivenSystemPortalEntry>()
     private var frameContext: SystemPortalFrameContext =
         SystemPortalFrameContext(
             inspectedRoot = null,
@@ -183,6 +196,7 @@ class SystemPortalHost(
         knownViewportHeight = height.coerceAtLeast(1)
         rootNode.setViewportBounds(width, height)
         hookBuild.rebuildIfDirty()
+        hookDrivenEntries.forEach { it.rebuildHooksIfDirty() }
         tree.render(ctx, width, height)
     }
 
@@ -227,6 +241,7 @@ class SystemPortalHost(
     override fun clearRefs() {
         tree.clearRefs()
         hookBuild.clearRefs()
+        hookDrivenEntries.forEach { it.clearHookRefs() }
         transientOwnershipRegistry.clear()
         colorPickerEntry.close()
         systemSelectPortal.close()
@@ -236,6 +251,7 @@ class SystemPortalHost(
 
     fun disposeHookRuntime() {
         hookBuild.dispose()
+        hookDrivenEntries.forEach { it.disposeHooks() }
     }
 
     internal fun debugEntryState(id: SystemPortalEntryId): SystemPortalEntryState? = entryRegistry.entry(id)?.state
@@ -368,7 +384,7 @@ class SystemPortalHost(
                     resizable = true,
                     minWidth = 240,
                     minHeight = 160,
-                    style = inspectorPanelStyle(),
+                    style = inspectorFloatingPanelStyle(),
                     onClose = inspectorController::onPanelMinimizeTogglePressed,
                 )
                 val panelRect = inspectorController.floatingExpandedPanelRect()
@@ -642,23 +658,6 @@ class SystemPortalHost(
     }
 
     private companion object {
-        private fun inspectorPanelStyle(): FloatingPanelStyle =
-            FloatingPanelStyle(
-                headerHeight = 52,
-                panelPadding = 6,
-                resizeHandleSize = 8,
-                panelBackgroundColor = 0xE0141820.toInt(),
-                panelBorderColor = 0xCC425062.toInt(),
-                panelShadowColor = 0x7A0C1118,
-                headerBackgroundColor = 0x222D3846,
-                headerBorderColor = 0x553F4A57,
-                closeButtonBackgroundColor = 0x3346596E,
-                closeButtonBorderColor = 0x775E738C,
-                textColor = 0xFFE6EDF6.toInt(),
-                fontSize = 24,
-                closeGlyph = "-",
-            )
-
         private fun toFloatingPanelStyle(style: ColorPickerStyle): FloatingPanelStyle =
             FloatingPanelStyle(
                 panelBackgroundColor = style.panelBackgroundColor,

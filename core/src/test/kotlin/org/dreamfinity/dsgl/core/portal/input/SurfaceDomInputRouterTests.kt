@@ -466,6 +466,40 @@ class SurfaceDomInputRouterTests {
         }
     }
 
+    @Test
+    fun `click still fires when the pointer drifts within the drag threshold`() {
+        val (root, router) = createSurfaceRouter("click-drift")
+        var clicks = 0
+        val button =
+            ButtonNode("drift", key = "click-drift-button").apply {
+                bounds = Rect(20, 20, 100, 24)
+                onClick { clicks += 1 }
+            }
+        button.applyParent(root)
+
+        assertTrue(router.handleMouseDown(40, 32, MouseButton.LEFT))
+        assertTrue(router.handleMouseMove(42, 33))
+        assertTrue(router.handleMouseUp(42, 33, MouseButton.LEFT))
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun `click is suppressed once the pointer travels beyond the drag threshold`() {
+        val (root, router) = createSurfaceRouter("click-beyond")
+        var clicks = 0
+        val button =
+            ButtonNode("beyond", key = "click-beyond-button").apply {
+                bounds = Rect(20, 20, 100, 24)
+                onClick { clicks += 1 }
+            }
+        button.applyParent(root)
+
+        assertTrue(router.handleMouseDown(40, 32, MouseButton.LEFT))
+        assertTrue(router.handleMouseMove(60, 32))
+        assertTrue(router.handleMouseUp(60, 32, MouseButton.LEFT))
+        assertEquals(0, clicks)
+    }
+
     private fun createSurfaceRouter(key: String): Pair<ContainerNode, SurfaceDomInputRouter> {
         val root =
             ContainerNode(key = "$key-root").apply {
