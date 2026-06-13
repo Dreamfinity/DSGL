@@ -279,3 +279,22 @@ These are not part of current DSGL style contract:
 
 DSGL style semantics are SemVer-stable only where runtime/tests currently enforce behaviour. If you add a property or
 expand semantics, update parser + style engine + runtime use + tests together.
+
+### Floating-panel chrome classes
+
+`FloatingPanel` is domain-agnostic — it is used today in both the Application domain (the F10 test floating pane)
+and the System domain (the inspector and color picker). It stamps stable style classes on its chrome nodes so DSS can
+target each part by selector: `.dsgl-floating-panel` (frame), `.dsgl-floating-panel-shadow`,
+`.dsgl-floating-panel-header`, `.dsgl-floating-panel-title`, `.dsgl-floating-panel-close` (exposed as
+`FloatingPanel.CLASS_*`).
+
+These classes resolve in whichever domain styling scope the panel is mounted into — the scope is a property of the
+mount, not of `FloatingPanel`. An Application-mounted panel resolves in application scope, so application/user DSS can
+style its chrome; a System- or Debug-mounted panel resolves in that scope and is isolated from application/user DSS.
+`FloatingPanelStyle` is applied as the inline default; because inline beats normal selectors in the cascade, a DSS rule
+overriding a property the default pins inline needs `!important`, whereas any property the default does not set
+(e.g. `border-radius`, extra padding, pseudo-states) is targetable directly.
+
+A panel may instead provide a fully consumer-composed header via `FloatingPanel.setHeaderContent(node)`; that subtree
+(and the body via `setBodyContent`) is styled with the full engine like any other node, and the panel drags only from
+empty header space (a press on an interactive header descendant is left for the DOM input path).

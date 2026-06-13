@@ -13,7 +13,9 @@ import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.dsl.text
+import org.dreamfinity.dsgl.core.event.EventBus
 import org.dreamfinity.dsgl.core.event.MouseButton
+import org.dreamfinity.dsgl.core.event.collectHoverChain
 import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.TextWrap
@@ -61,6 +63,7 @@ class FloatingPanel(
     private val headerNode: ContainerNode
     private var titleNode: TextNode
     private val closeButtonNode: ButtonNode
+    private var headerContentNode: DOMNode? = null
     private var bodyContentNode: DOMNode? = null
     private var floatingContentNode: DOMNode? = null
     var title: String = ""
@@ -117,6 +120,7 @@ class FloatingPanel(
                 }
             })
         applyStyleToNodes(style)
+        ensureChromeClasses()
         rebuildFrameFromState()
     }
 
@@ -126,6 +130,19 @@ class FloatingPanel(
         if (bodyContentNode === node) return
         detachNode(bodyContentNode)
         bodyContentNode = node
+        attachNodeBeforeFloatingContent(node)
+    }
+
+    /**
+     * Sets a consumer-composed header. When non-null it replaces the built-in title + close button: the panel
+     * renders this subtree across the header rect and starts a window drag only from empty header space — a
+     * press that lands on an interactive descendant (button/input) is left unconsumed so the DOM input path can
+     * deliver it to that control. Null restores the default title + close header.
+     */
+    fun setHeaderContent(node: DOMNode?) {
+        if (headerContentNode === node) return
+        detachNode(headerContentNode)
+        headerContentNode = node
         attachNodeBeforeFloatingContent(node)
     }
 
@@ -188,7 +205,9 @@ class FloatingPanel(
         val localFrame = frame ?: return false
         if (!draggable) return false
         if (!localFrame.headerRect.contains(mouseX, mouseY)) return false
-        if (localFrame.closeRect.contains(mouseX, mouseY)) return false
+        val customHeader = headerContentNode != null
+        if (customHeader && isInteractiveHeaderHit(mouseX, mouseY)) return false
+        if (!customHeader && localFrame.closeRect.contains(mouseX, mouseY)) return false
         beginMoveDrag(mouseX, mouseY)
         return true
     }
@@ -201,7 +220,11 @@ class FloatingPanel(
     ): Boolean {
         val localFrame = frame ?: return false
         if (button != MouseButton.LEFT) return false
-        if (includeCloseButton && localFrame.closeRect.contains(mouseX, mouseY)) {
+        val customHeader = headerContentNode != null
+        if (customHeader && localFrame.headerRect.contains(mouseX, mouseY) && isInteractiveHeaderHit(mouseX, mouseY)) {
+            return false
+        }
+        if (!customHeader && includeCloseButton && localFrame.closeRect.contains(mouseX, mouseY)) {
             onClose?.invoke()
             return true
         }
@@ -471,6 +494,52 @@ class FloatingPanel(
         return null
     }
 
+    private fun isInteractiveHeaderHit(mouseX: Int, mouseY: Int): Boolean {
+        val header = headerContentNode ?: return false
+        return collectHoverChain(header, mouseX, mouseY).any { it.consumesHeaderPointer() }
+    }
+
+    // Mirrors SurfaceDomInputRouter.isTargetCandidate: a header press over one of these is an interactive
+    // control, not draggable empty space — the panel must not start a window drag and must leave the press for
+    // the DOM input path to deliver to that control.
+    private fun DOMNode.consumesHeaderPointer(): Boolean =
+        focusable ||
+            onMouseDown != null ||
+            onMouseUp != null ||
+            onMouseClick != null ||
+            onMouseDrag != null ||
+            onMouseWheel != null ||
+            onMouseMove != null ||
+            onKeyDown != null ||
+            onKeyUp != null ||
+            EventBus.hasInputListeners(this)
+
+    private fun renderHeader(ctx: UiMeasureContext, localFrame: FloatingPanelFrame) {
+        val headerRect = localFrame.headerRect
+        val header = headerContentNode
+        if (header != null) {
+            header.render(ctx, headerRect.x, headerRect.y, headerRect.width, headerRect.height)
+            titleNode.render(ctx, 0, 0, 0, 0)
+            closeButtonNode.render(ctx, 0, 0, 0, 0)
+            return
+        }
+        val closeRect = localFrame.closeRect
+        val titleX = headerRect.x + 6
+        val titleY = headerRect.y + 3
+        val titleWidth = (closeRect.x - titleX - 4).coerceAtLeast(1)
+        val titleHeight = (headerRect.height - 6).coerceAtLeast(1)
+        titleNode.render(ctx, titleX, titleY, titleWidth, titleHeight)
+        closeButtonNode.render(ctx, closeRect.x, closeRect.y, closeRect.width, closeRect.height)
+    }
+
+    private fun ensureChromeClasses() {
+        shadowNode.addClass(CLASS_SHADOW)
+        panelNode.addClass(CLASS_PANEL)
+        headerNode.addClass(CLASS_HEADER)
+        titleNode.addClass(CLASS_TITLE)
+        closeButtonNode.addClass(CLASS_CLOSE)
+    }
+
     private fun applyStyleToNodes(style: FloatingPanelStyle) {
         shadowNode.applyStyle {
             backgroundColor = style.panelShadowColor
@@ -529,6 +598,7 @@ class FloatingPanel(
             newNode.applyParent(rootNode)
         }
         applyStyleToNodes(style)
+        ensureChromeClasses()
     }
 
     private fun detachNode(node: DOMNode?) {
@@ -569,6 +639,7 @@ class FloatingPanel(
             headerNode.render(ctx, 0, 0, 0, 0)
             titleNode.render(ctx, 0, 0, 0, 0)
             closeButtonNode.render(ctx, 0, 0, 0, 0)
+            headerContentNode?.render(ctx, 0, 0, 0, 0)
             bodyContentNode?.render(ctx, 0, 0, 0, 0)
             floatingContentNode?.render(ctx, 0, 0, 0, 0)
             return
@@ -576,12 +647,7 @@ class FloatingPanel(
 
         val panelRect = localFrame.panelRect
         val headerRect = localFrame.headerRect
-        val closeRect = localFrame.closeRect
         val bodyRect = localFrame.bodyRect
-        val titleX = headerRect.x + 6
-        val titleY = headerRect.y + 3
-        val titleWidth = (closeRect.x - titleX - 4).coerceAtLeast(1)
-        val titleHeight = (headerRect.height - 6).coerceAtLeast(1)
 
         shadowNode.render(
             ctx,
@@ -604,20 +670,7 @@ class FloatingPanel(
             headerRect.width,
             headerRect.height,
         )
-        titleNode.render(
-            ctx,
-            titleX,
-            titleY,
-            titleWidth,
-            titleHeight,
-        )
-        closeButtonNode.render(
-            ctx,
-            closeRect.x,
-            closeRect.y,
-            closeRect.width,
-            closeRect.height,
-        )
+        renderHeader(ctx, localFrame)
         bodyContentNode?.render(
             ctx,
             bodyRect.x,
@@ -632,6 +685,15 @@ class FloatingPanel(
             viewportRect.width,
             viewportRect.height,
         )
+    }
+
+    companion object {
+        /** Style classes carried by the panel chrome so DSS in the panel's mount scope can target each part. */
+        const val CLASS_PANEL = "dsgl-floating-panel"
+        const val CLASS_SHADOW = "dsgl-floating-panel-shadow"
+        const val CLASS_HEADER = "dsgl-floating-panel-header"
+        const val CLASS_TITLE = "dsgl-floating-panel-title"
+        const val CLASS_CLOSE = "dsgl-floating-panel-close"
     }
 
     private class FloatingPanelRootNode(
