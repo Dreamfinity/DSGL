@@ -7,6 +7,7 @@ import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.dsl.text
+import org.dreamfinity.dsgl.core.event.KeyCodes
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.hooks.DomainHookRenderBuild
 import org.dreamfinity.dsgl.core.inspector.InspectorController
@@ -41,6 +42,8 @@ internal class DeclarativeInspectorPortalEntry(
             panelState = state.panelState,
             dragSession = state.dragSession,
         )
+    private val scene: InspectorScene = InspectorScene()
+    private val viewState: InspectorViewState = InspectorViewState()
     private val inspectorBuild: DomainHookRenderBuild =
         DomainHookRenderBuild(
             rootFactory = {
@@ -54,17 +57,18 @@ internal class DeclarativeInspectorPortalEntry(
                 }
             },
             styleScope = StyleApplicationScope.System,
-            buildBlock = { declarativeInspectorShell() },
+            buildBlock = { declarativeInspectorShell(scene, viewState) },
         )
     private val headerControlsNode: DOMNode = buildInspectorHeaderControls(inspectorController)
     override val node: DOMNode = floatingPanel.node()
     private var viewportWidth: Int = 1
     private var viewportHeight: Int = 1
-    private var expandedHeight: Int = DEFAULT_HEIGHT
+    private var lastContentHeight: Int = -1
 
     init {
         floatingPanel.setHeaderContent(headerControlsNode)
         floatingPanel.setBodyContent(inspectorBuild.root)
+        viewState.onChanged = { inspectorBuild.markDirty() }
     }
 
     override fun enablesDomInputFallbackRouting(): Boolean = true
@@ -94,6 +98,7 @@ internal class DeclarativeInspectorPortalEntry(
             floatingPanel.syncPanelRect(null)
             return
         }
+        updateInspectedScene(scene, inspectorBuild, frame)
         val minimized = inspectorController.panelState == InspectorPanelState.Minimized
         floatingPanel.setBodyContent(if (minimized) null else inspectorBuild.root)
         floatingPanel.configure(
@@ -105,26 +110,26 @@ internal class DeclarativeInspectorPortalEntry(
             style = inspectorFloatingPanelStyle(),
         )
         val rect = state.panelState.currentRectOrNull() ?: defaultInspectorPanelRect(viewportWidth, viewportHeight)
-        state.panelState.updateFromRect(resolvePanelHeight(rect, minimized))
+        val contentHeight = inspectorBuild.root.bounds.height
+        val fitted =
+            when {
+                minimized -> Rect(rect.x, rect.y, rect.width, COLLAPSED_HEIGHT)
+                contentHeight > 0 && (contentHeight != lastContentHeight || rect.height <= COLLAPSED_HEIGHT) -> {
+                    lastContentHeight = contentHeight
+                    val desired =
+                        (panelChromeHeight(floatingPanel) + contentHeight)
+                            .coerceIn(INSPECTOR_MIN_HEIGHT, maxAutoPanelHeight(viewportHeight))
+                    Rect(rect.x, rect.y, rect.width, desired)
+                }
+                else -> rect
+            }
+        state.panelState.updateFromRect(fitted)
         if (state.dragSession.active) {
             floatingPanel.handleMouseMove(frame.cursorX, frame.cursorY, viewportWidth, viewportHeight) { }
         } else {
             floatingPanel.syncPanelRect(state.panelState.currentRectOrNull())
         }
     }
-
-    // Collapses to the header bar while minimized and restores the prior height when expanded again.
-    private fun resolvePanelHeight(rect: Rect, minimized: Boolean): Rect =
-        when {
-            minimized -> {
-                if (rect.height > COLLAPSED_HEIGHT) {
-                    expandedHeight = rect.height
-                }
-                Rect(rect.x, rect.y, rect.width, COLLAPSED_HEIGHT)
-            }
-            rect.height <= COLLAPSED_HEIGHT -> Rect(rect.x, rect.y, rect.width, expandedHeight)
-            else -> rect
-        }
 
     override fun handleMouseDown(mouseX: Int, mouseY: Int, button: MouseButton): Boolean {
         if (!state.active) return false
@@ -140,7 +145,65 @@ internal class DeclarativeInspectorPortalEntry(
         if (!state.active) return false
         return floatingPanel.handleMouseUp(mouseX, mouseY, button, viewportWidth, viewportHeight) { }
     }
+
+    override fun handleKeyDown(keyCode: Int, keyChar: Char): Boolean {
+        if (!state.active) return false
+        val root = scene.root ?: return false
+        val delta =
+            when (keyCode) {
+                KeyCodes.UP -> -1
+                KeyCodes.DOWN -> 1
+                else -> {
+                    when (keyCode) {
+                        KeyCodes.ENTER -> {
+                            this.viewState.selectedPath
+                                ?.let { this.viewState.toggleExpanded(it) }
+                        }
+                        KeyCodes.LEFT -> {
+                            this.viewState.selectedPath
+                                ?.let { this.viewState.collapse(it) }
+                        }
+                        KeyCodes.RIGHT -> {
+                            this.viewState.selectedPath
+                                ?.let { this.viewState.expand(it) }
+                        }
+                    }
+                    return false
+                }
+            }
+        val paths = visibleTreeRows(root, viewState.expandedPaths).map { it.path }
+        val next = stepSelection(paths, viewState.selectedPath, delta) ?: return false
+        viewState.selectedPath = next
+        return true
+    }
 }
+
+private fun updateInspectedScene(
+    scene: InspectorScene,
+    build: DomainHookRenderBuild,
+    frame: SystemPortalFrameContext,
+) {
+    scene.root = frame.inspectedRoot
+    if (frame.inspectedLayoutRevision != scene.layoutRevision) {
+        scene.layoutRevision = frame.inspectedLayoutRevision
+        build.markDirty()
+    }
+}
+
+private fun panelChromeHeight(panel: FloatingPanel): Int {
+    val panelRect = panel.panelRect()
+    val bodyRect = panel.bodyRect()
+    if (panelRect != null && bodyRect != null && bodyRect.height > 0) {
+        val chrome = (bodyRect.y - panelRect.y) + ((panelRect.y + panelRect.height) - (bodyRect.y + bodyRect.height))
+        if (chrome > 0) {
+            return chrome
+        }
+    }
+    return FALLBACK_CHROME_HEIGHT
+}
+
+private fun maxAutoPanelHeight(viewportHeight: Int): Int =
+    MAX_AUTO_HEIGHT.coerceAtMost((viewportHeight - MIN_INSET * 2).coerceAtLeast(INSPECTOR_MIN_HEIGHT))
 
 private fun buildInspectorHeaderControls(controller: InspectorController): DOMNode {
     val container = ContainerNode(stackLayout = false, key = "dsgl-inspector-header-controls")
@@ -201,6 +264,8 @@ private const val CLOSE_GLYPH: String = "x"
 private const val INSPECTOR_MIN_WIDTH: Int = 240
 private const val INSPECTOR_MIN_HEIGHT: Int = 160
 private const val COLLAPSED_HEIGHT: Int = 64
+private const val MAX_AUTO_HEIGHT: Int = 600
+private const val FALLBACK_CHROME_HEIGHT: Int = 64
 private const val DEFAULT_WIDTH: Int = 360
 private const val DEFAULT_HEIGHT: Int = 320
 private const val DEFAULT_MARGIN: Int = 40
@@ -214,4 +279,4 @@ private const val HEADER_BUTTON_PADDING_V: Int = 4
 private const val HEADER_SPACER_GROW: Float = 1f
 private const val HEADER_BUTTON_BG: Int = 0x3346596E
 private const val HEADER_BUTTON_BORDER: Int = 0x775E738C
-private val HEADER_TEXT_COLOR: Int = 0xFFE6EDF6.toInt()
+private const val HEADER_TEXT_COLOR: Int = 0xFFE6EDF6.toInt()

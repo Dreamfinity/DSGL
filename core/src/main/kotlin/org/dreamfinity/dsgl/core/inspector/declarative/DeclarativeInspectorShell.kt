@@ -9,7 +9,7 @@ import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.TextWrap
 
-internal fun UiScope.declarativeInspectorShell() {
+internal fun UiScope.declarativeInspectorShell(scene: InspectorScene, viewState: InspectorViewState) {
     var activeTab by useState(InspectorTab.Elements)
     div({
         key = "dsgl-inspector-tabbar"
@@ -31,14 +31,25 @@ internal fun UiScope.declarativeInspectorShell() {
             gap = CONTENT_GAP.px
         }
     }) {
-        text(activeTab.placeholder, {
-            key = "dsgl-inspector-tab-content-text"
-            style = {
-                color = CONTENT_TEXT_COLOR
-                fontSize = CONTENT_FONT.px
-                textWrap = TextWrap.Wrap
-            }
-        })
+        when (activeTab) {
+            InspectorTab.Elements ->
+                inspectorElementsPanel(
+                    scene = scene,
+                    selectedPath = viewState.selectedPath,
+                    expandedPaths = viewState.expandedPaths,
+                    onSelect = { viewState.selectedPath = it },
+                    onToggle = { viewState.toggleExpanded(it) },
+                )
+            else ->
+                text(activeTab.placeholder, {
+                    key = "dsgl-inspector-tab-content-text"
+                    style = {
+                        color = CONTENT_TEXT_COLOR
+                        fontSize = CONTENT_FONT.px
+                        textWrap = TextWrap.Wrap
+                    }
+                })
+        }
     }
 }
 

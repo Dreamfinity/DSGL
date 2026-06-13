@@ -1,8 +1,10 @@
 package org.dreamfinity.dsgl.core.inspector.declarative
 
 import org.dreamfinity.dsgl.core.dom.DOMNode
+import org.dreamfinity.dsgl.core.dom.applyParent
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
 import org.dreamfinity.dsgl.core.dom.elements.TextNode
+import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.event.MouseClickEvent
@@ -14,6 +16,8 @@ import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.StyleApplicationScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -28,7 +32,7 @@ class DeclarativeInspectorShellTests {
         }
 
     @Test
-    fun `shell renders the three inspector tabs and a content area`() {
+    fun `shell renders the three tabs and the elements panel by default`() {
         val build = newShellBuild()
 
         build.rebuildIfDirty()
@@ -37,30 +41,28 @@ class DeclarativeInspectorShellTests {
         assertTrue(keys.contains("dsgl-inspector-tab-elements"))
         assertTrue(keys.contains("dsgl-inspector-tab-components"))
         assertTrue(keys.contains("dsgl-inspector-tab-profiler"))
-        assertTrue(keys.contains("dsgl-inspector-tab-content-text"))
+        assertTrue(keys.contains("dsgl-inspector-elements"))
+        assertFalse(keys.contains("dsgl-inspector-tab-content-text"))
     }
 
     @Test
-    fun `the content node reconciles in place across a rebuild`() {
+    fun `the elements panel reconciles in place across a rebuild`() {
         val build = newShellBuild()
         build.rebuildIfDirty()
-        val contentBefore = findText(build.root, "dsgl-inspector-tab-content-text")
+        val before = findNode(build.root, "dsgl-inspector-elements") ?: error("elements panel missing")
 
         build.markDirty()
         build.rebuildIfDirty()
 
-        val contentAfter = findText(build.root, "dsgl-inspector-tab-content-text")
-        assertSame(contentBefore, contentAfter)
-        assertEquals(InspectorTab.Elements.placeholder, contentAfter.text)
+        val after = findNode(build.root, "dsgl-inspector-elements")
+        assertSame(before, after)
     }
 
     @Test
-    fun `selecting a tab updates the content and reuses the content node`() {
+    fun `switching to a non-elements tab shows its placeholder`() {
         val build = newShellBuild()
         build.rebuildIfDirty()
         build.tree.render(ctx, VIEWPORT, VIEWPORT)
-        val contentBefore = findText(build.root, "dsgl-inspector-tab-content-text")
-        assertEquals(InspectorTab.Elements.placeholder, contentBefore.text)
 
         val componentsTab =
             findNode(build.root, "dsgl-inspector-tab-components") ?: error("components tab missing")
@@ -73,24 +75,39 @@ class DeclarativeInspectorShellTests {
         build.rebuildIfDirty()
         build.tree.render(ctx, VIEWPORT, VIEWPORT)
 
-        val contentAfter = findText(build.root, "dsgl-inspector-tab-content-text")
-        assertSame(contentBefore, contentAfter)
-        assertEquals(InspectorTab.Components.placeholder, contentAfter.text)
+        val content = findText(build.root, "dsgl-inspector-tab-content-text")
+        assertEquals(InspectorTab.Components.placeholder, content.text)
+        assertNull(findNode(build.root, "dsgl-inspector-elements"))
     }
 
-    private fun newShellBuild(): DomainHookRenderBuild =
-        DomainHookRenderBuild(
-            rootFactory = {
-                ContainerNode(stackLayout = false, key = "dsgl-inspector-hook-root").apply {
-                    applyStyle {
-                        display = Display.Flex
-                        flexDirection = FlexDirection.Column
+    private fun newShellBuild(): DomainHookRenderBuild {
+        val appRoot =
+            ContainerNode(stackLayout = false, key = "app-root").apply {
+                bounds = Rect(0, 0, 200, 100)
+            }
+        ContainerNode(stackLayout = false, key = "app-child").applyParent(appRoot)
+        val scene =
+            InspectorScene().apply {
+                root = appRoot
+                layoutRevision = 1L
+            }
+        val viewState = InspectorViewState()
+        val build =
+            DomainHookRenderBuild(
+                rootFactory = {
+                    ContainerNode(stackLayout = false, key = "dsgl-inspector-hook-root").apply {
+                        applyStyle {
+                            display = Display.Flex
+                            flexDirection = FlexDirection.Column
+                        }
                     }
-                }
-            },
-            styleScope = StyleApplicationScope.System,
-            buildBlock = { declarativeInspectorShell() },
-        )
+                },
+                styleScope = StyleApplicationScope.System,
+                buildBlock = { declarativeInspectorShell(scene, viewState) },
+            )
+        viewState.onChanged = { build.markDirty() }
+        return build
+    }
 
     private fun collectKeys(node: DOMNode, out: MutableSet<Any?> = mutableSetOf()): Set<Any?> {
         out.add(node.key)

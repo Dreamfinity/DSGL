@@ -1,0 +1,329 @@
+package org.dreamfinity.dsgl.core.inspector.declarative
+
+import org.dreamfinity.dsgl.core.dom.DOMNode
+import org.dreamfinity.dsgl.core.dom.layout.Rect
+import org.dreamfinity.dsgl.core.dsl.UiScope
+import org.dreamfinity.dsgl.core.dsl.button
+import org.dreamfinity.dsgl.core.dsl.div
+import org.dreamfinity.dsgl.core.dsl.text
+import org.dreamfinity.dsgl.core.inspector.InspectorGeometrySupport
+import org.dreamfinity.dsgl.core.inspector.InspectorNodeBoxes
+import org.dreamfinity.dsgl.core.inspector.InspectorPresentationSupport
+import org.dreamfinity.dsgl.core.style.AlignItems
+import org.dreamfinity.dsgl.core.style.Display
+import org.dreamfinity.dsgl.core.style.FlexDirection
+import org.dreamfinity.dsgl.core.style.JustifyContent
+import org.dreamfinity.dsgl.core.style.Overflow
+import org.dreamfinity.dsgl.core.style.TextWrap
+
+internal fun UiScope.inspectorElementsPanel(
+    scene: InspectorScene,
+    selectedPath: String?,
+    expandedPaths: Set<String>,
+    onSelect: (String) -> Unit,
+    onToggle: (String) -> Unit,
+) {
+    val rowContext = TreeRowContext(selectedPath, expandedPaths, onSelect, onToggle)
+    div({
+        key = "dsgl-inspector-elements"
+        style = {
+            display = Display.Flex
+            flexDirection = FlexDirection.Column
+            gap = SECTION_GAP.px
+        }
+    }) {
+        inspectorTreePane(scene, rowContext)
+        boxModelSection(scene.root?.let { resolveNodeByPath(it, selectedPath) })
+    }
+}
+
+private fun UiScope.inspectorTreePane(scene: InspectorScene, context: TreeRowContext) {
+    div({
+        key = "dsgl-inspector-tree-pane"
+        style = {
+            display = Display.Flex
+            flexDirection = FlexDirection.Column
+            gap = ROW_GAP.px
+            maxHeight = TREE_MAX_HEIGHT.px
+            overflowY = Overflow.Auto
+        }
+    }) {
+        val root = scene.root
+        if (root == null) {
+            hintText("dsgl-inspector-tree-empty", "No inspected tree.")
+        } else {
+            visibleTreeRows(root, context.expandedPaths).forEach { row ->
+                inspectorTreeRow(row.node, row.path, row.depth, context)
+            }
+        }
+    }
+}
+
+private fun UiScope.inspectorTreeRow(
+    node: DOMNode,
+    path: String,
+    depth: Int,
+    context: TreeRowContext,
+) {
+    val expanded = context.expandedPaths.contains(path)
+    val hasChildren = node.children.isNotEmpty()
+    val selected = path == context.selectedPath
+    div({
+        key = "row:$path"
+        style = {
+            display = Display.Flex
+            flexDirection = FlexDirection.Row
+            alignItems = AlignItems.Center
+            gap = ROW_INNER_GAP.px
+        }
+    }) {
+        if (depth > 0) {
+            div({
+                key = "ind:$path"
+                style = { width = (depth * INDENT_PX).px }
+            })
+        }
+        if (hasChildren) {
+            button(if (expanded) EXPANDED_GLYPH else COLLAPSED_GLYPH, {
+                key = "exp:$path"
+                style = {
+                    backgroundColor = EXPANDER_BG
+                    color = ROW_TEXT_COLOR
+                    fontSize = ROW_FONT.px
+                    padding(EXPANDER_PAD_H.px, EXPANDER_PAD_V.px)
+                }
+            }) {
+                onClick { context.onToggle(path) }
+            }
+        } else {
+            div({
+                key = "twig:$path"
+                style = { width = TWISTY_PX.px }
+            })
+        }
+        div({
+            key = "lbl:$path"
+            onMouseClick = { context.onSelect(path) }
+            style = {
+                display = Display.Flex
+                flexDirection = FlexDirection.Row
+                alignItems = AlignItems.Center
+                flexGrow = 1f
+                backgroundColor = if (selected) SELECTED_BG else ROW_BG
+                padding(ROW_PAD_H.px, ROW_PAD_V.px)
+            }
+        }) {
+            text(InspectorPresentationSupport.nodeLabel(node), {
+                key = "lbltxt:$path"
+                style = {
+                    color = if (selected) SELECTED_TEXT_COLOR else ROW_TEXT_COLOR
+                    fontSize = ROW_FONT.px
+                    textWrap = TextWrap.NoWrap
+                }
+            })
+        }
+    }
+}
+
+private fun UiScope.boxModelSection(node: DOMNode?) {
+    div({
+        key = "dsgl-inspector-boxmodel"
+        style = {
+            display = Display.Flex
+            flexDirection = FlexDirection.Column
+            gap = SECTION_GAP.px
+        }
+    }) {
+        if (node == null) {
+            hintText("dsgl-inspector-boxmodel-empty", "Select a node to inspect its box model.")
+        } else {
+            text(InspectorPresentationSupport.nodeLabel(node), {
+                key = "dsgl-inspector-boxmodel-label"
+                style = {
+                    color = LABEL_COLOR
+                    fontSize = ROW_FONT.px
+                    textWrap = TextWrap.NoWrap
+                }
+            })
+            div({
+                key = "dsgl-inspector-boxmodel-wrap"
+                style = {
+                    display = Display.Flex
+                    flexDirection = FlexDirection.Row
+                    justifyContent = JustifyContent.Start
+                }
+            }) {
+                boxModelDiagram(InspectorGeometrySupport.computeBoxes(node), node)
+            }
+        }
+    }
+}
+
+private fun UiScope.boxModelDiagram(boxes: InspectorNodeBoxes, node: DOMNode) {
+    boxLayer(
+        name = "margin",
+        sides = BoxSides(node.margin.top, node.margin.right, node.margin.bottom, node.margin.left),
+        background = MARGIN_BG,
+        keyPrefix = "margin",
+    ) {
+        boxLayer(
+            name = "border",
+            sides = BoxSides(node.border.top, node.border.right, node.border.bottom, node.border.left),
+            background = BORDER_BG,
+            keyPrefix = "border",
+        ) {
+            boxLayer(
+                name = "padding",
+                sides = BoxSides(node.padding.top, node.padding.right, node.padding.bottom, node.padding.left),
+                background = PADDING_BG,
+                keyPrefix = "padding",
+            ) {
+                contentBox(boxes.content)
+            }
+        }
+    }
+}
+
+private fun UiScope.boxLayer(
+    name: String,
+    sides: BoxSides,
+    background: Int,
+    keyPrefix: String,
+    inner: UiScope.() -> Unit,
+) {
+    div({
+        key = "$keyPrefix-layer"
+        style = {
+            display = Display.Flex
+            flexDirection = FlexDirection.Column
+            alignItems = AlignItems.Center
+            backgroundColor = background
+            padding(LAYER_PAD.px)
+            gap = LAYER_GAP.px
+        }
+    }) {
+        text(name, {
+            key = "$keyPrefix-name"
+            style = {
+                color = LABEL_COLOR
+                fontSize = BOX_LABEL_FONT.px
+            }
+        })
+        sideNumber("$keyPrefix-top", sides.top)
+        div({
+            key = "$keyPrefix-mid"
+            style = {
+                display = Display.Flex
+                flexDirection = FlexDirection.Row
+                alignItems = AlignItems.Center
+                justifyContent = JustifyContent.Center
+                gap = LAYER_GAP.px
+            }
+        }) {
+            sideNumber("$keyPrefix-left", sides.left)
+            inner()
+            sideNumber("$keyPrefix-right", sides.right)
+        }
+        sideNumber("$keyPrefix-bottom", sides.bottom)
+    }
+}
+
+private fun UiScope.contentBox(content: Rect) {
+    div({
+        key = "content-box"
+        style = {
+            display = Display.Flex
+            alignItems = AlignItems.Center
+            justifyContent = JustifyContent.Center
+            backgroundColor = CONTENT_BG
+            padding(CONTENT_PAD.px)
+            minWidth = CONTENT_MIN_WIDTH.px
+        }
+    }) {
+        text("${content.width} x ${content.height}", {
+            key = "content-size"
+            style = {
+                color = NUMBER_COLOR
+                fontSize = NUMBER_FONT.px
+            }
+        })
+    }
+}
+
+private fun UiScope.sideNumber(nodeKey: String, value: Int) {
+    text(value.toString(), {
+        key = nodeKey
+        style = {
+            color = NUMBER_COLOR
+            fontSize = NUMBER_FONT.px
+        }
+    })
+}
+
+private fun UiScope.hintText(nodeKey: String, message: String) {
+    text(message, {
+        key = nodeKey
+        style = {
+            color = HINT_COLOR
+            fontSize = ROW_FONT.px
+            textWrap = TextWrap.Wrap
+        }
+    })
+}
+
+private fun resolveNodeByPath(root: DOMNode, path: String?): DOMNode? {
+    if (path == null) return null
+    if (path.isEmpty()) return root
+    var current = root
+    for (token in path.split('/')) {
+        val index = token.toIntOrNull() ?: return null
+        current = current.children.getOrNull(index) ?: return null
+    }
+    return current
+}
+
+private class TreeRowContext(
+    val selectedPath: String?,
+    val expandedPaths: Set<String>,
+    val onSelect: (String) -> Unit,
+    val onToggle: (String) -> Unit,
+)
+
+private class BoxSides(
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+    val left: Int,
+)
+
+private const val COLLAPSED_GLYPH: String = "+"
+private const val EXPANDED_GLYPH: String = "-"
+private const val SECTION_GAP: Int = 8
+private const val ROW_GAP: Int = 2
+private const val ROW_INNER_GAP: Int = 4
+private const val ROW_FONT: Int = 24
+private const val ROW_PAD_H: Int = 6
+private const val ROW_PAD_V: Int = 2
+private const val INDENT_PX: Int = 16
+private const val TWISTY_PX: Int = 18
+private const val EXPANDER_PAD_H: Int = 6
+private const val EXPANDER_PAD_V: Int = 2
+private const val TREE_MAX_HEIGHT: Int = 320
+private const val LAYER_PAD: Int = 8
+private const val LAYER_GAP: Int = 4
+private const val BOX_LABEL_FONT: Int = 14
+private const val NUMBER_FONT: Int = 18
+private const val CONTENT_PAD: Int = 8
+private const val CONTENT_MIN_WIDTH: Int = 80
+private const val ROW_BG: Int = 0x00000000
+private const val EXPANDER_BG: Int = 0x33405A74
+private const val SELECTED_BG: Int = 0xFF2E4A66.toInt()
+private const val ROW_TEXT_COLOR: Int = 0xFFC2CEDB.toInt()
+private const val SELECTED_TEXT_COLOR: Int = 0xFFFFFFFF.toInt()
+private const val LABEL_COLOR: Int = 0xFFC8D2DE.toInt()
+private const val HINT_COLOR: Int = 0xFF8A98A8.toInt()
+private const val NUMBER_COLOR: Int = 0xFFE6EDF6.toInt()
+private const val MARGIN_BG: Int = 0xFF3A2E22.toInt()
+private const val BORDER_BG: Int = 0xFF3A3622.toInt()
+private const val PADDING_BG: Int = 0xFF223A2A.toInt()
+private const val CONTENT_BG: Int = 0xFF22303F.toInt()

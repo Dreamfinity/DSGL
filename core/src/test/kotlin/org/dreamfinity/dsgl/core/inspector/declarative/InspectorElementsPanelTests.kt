@@ -1,0 +1,166 @@
+package org.dreamfinity.dsgl.core.inspector.declarative
+
+import org.dreamfinity.dsgl.core.dom.DOMNode
+import org.dreamfinity.dsgl.core.dom.applyParent
+import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
+import org.dreamfinity.dsgl.core.dom.elements.TextNode
+import org.dreamfinity.dsgl.core.dom.layout.Border
+import org.dreamfinity.dsgl.core.dom.layout.Insets
+import org.dreamfinity.dsgl.core.dom.layout.Rect
+import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
+import org.dreamfinity.dsgl.core.event.EventBus
+import org.dreamfinity.dsgl.core.event.MouseButton
+import org.dreamfinity.dsgl.core.event.MouseClickEvent
+import org.dreamfinity.dsgl.core.event.dispatchClick
+import org.dreamfinity.dsgl.core.hooks.DomainHookRenderBuild
+import org.dreamfinity.dsgl.core.render.RenderCommand
+import org.dreamfinity.dsgl.core.style.Display
+import org.dreamfinity.dsgl.core.style.FlexDirection
+import org.dreamfinity.dsgl.core.style.StyleApplicationScope
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class InspectorElementsPanelTests {
+    private val ctx =
+        object : UiMeasureContext {
+            override val fontHeight: Int = 9
+
+            override fun measureText(text: String): Int = text.length * 6
+
+            override fun paint(commands: List<RenderCommand>) = Unit
+        }
+
+    @Test
+    fun `tree pane lists the root and its children with the root expanded by default`() {
+        val build = buildPanel(sampleScene())
+
+        build.rebuildIfDirty()
+
+        val keys = collectKeys(build.root)
+        assertTrue(keys.contains("row:"))
+        assertTrue(keys.contains("row:0"))
+        assertFalse(keys.contains("row:0/0"))
+    }
+
+    @Test
+    fun `expanding a child reveals its children`() {
+        val build = buildPanel(sampleScene())
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        clickKey(build, "exp:0")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        assertNotNull(findNode(build.root, "row:0/0"))
+    }
+
+    @Test
+    fun `selecting a node renders its box-model numbers`() {
+        val build = buildPanel(sampleScene())
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        clickElement(build, "lbl:0")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        assertEquals("1", findText(build.root, "margin-top").text)
+        assertEquals("4", findText(build.root, "margin-left").text)
+        assertEquals("5", findText(build.root, "padding-top").text)
+        assertEquals("2", findText(build.root, "border-right").text)
+        assertEquals("82 x 34", findText(build.root, "content-size").text)
+    }
+
+    @Test
+    fun `box model shows a hint when nothing is selected`() {
+        val build = buildPanel(sampleScene())
+
+        build.rebuildIfDirty()
+
+        assertNotNull(findNode(build.root, "dsgl-inspector-boxmodel-empty"))
+        assertNull(findNode(build.root, "content-size"))
+    }
+
+    private fun sampleScene(): InspectorScene {
+        val appRoot =
+            ContainerNode(stackLayout = false, key = "app-root").apply {
+                bounds = Rect(0, 0, 200, 120)
+            }
+        val child =
+            ContainerNode(stackLayout = false, key = "app-child").apply {
+                bounds = Rect(10, 10, 100, 50)
+                margin = Insets(1, 2, 3, 4)
+                padding = Insets(5, 6, 7, 8)
+                border = Border.all(2, 0xFF000000.toInt())
+            }
+        child.applyParent(appRoot)
+        ContainerNode(stackLayout = false, key = "grandchild").applyParent(child)
+        return InspectorScene().apply {
+            root = appRoot
+            layoutRevision = 1L
+        }
+    }
+
+    private fun buildPanel(scene: InspectorScene): DomainHookRenderBuild {
+        val viewState = InspectorViewState()
+        val build =
+            DomainHookRenderBuild(
+                rootFactory = {
+                    ContainerNode(stackLayout = false, key = "panel-root").apply {
+                        applyStyle {
+                            display = Display.Flex
+                            flexDirection = FlexDirection.Column
+                        }
+                    }
+                },
+                styleScope = StyleApplicationScope.System,
+                buildBlock = { declarativeInspectorShell(scene, viewState) },
+            )
+        viewState.onChanged = { build.markDirty() }
+        return build
+    }
+
+    private fun clickKey(build: DomainHookRenderBuild, key: String) {
+        val node = findNode(build.root, key) ?: error("node $key missing")
+        val rect = node.bounds
+        dispatchClick(
+            build.root,
+            MouseClickEvent(rect.x + rect.width / 2, rect.y + rect.height / 2, MouseButton.LEFT),
+        )
+    }
+
+    private fun clickElement(build: DomainHookRenderBuild, key: String) {
+        val node = findNode(build.root, key) ?: error("node $key missing")
+        val rect = node.bounds
+        EventBus.post(
+            MouseClickEvent(rect.x + rect.width / 2, rect.y + rect.height / 2, MouseButton.LEFT).apply {
+                target = node
+            },
+        )
+    }
+
+    private fun collectKeys(node: DOMNode, out: MutableSet<Any?> = mutableSetOf()): Set<Any?> {
+        out.add(node.key)
+        node.children.forEach { collectKeys(it, out) }
+        return out
+    }
+
+    private fun findNode(node: DOMNode, key: Any?): DOMNode? {
+        if (node.key == key) return node
+        node.children.forEach { child ->
+            findNode(child, key)?.let { return it }
+        }
+        return null
+    }
+
+    private fun findText(node: DOMNode, key: Any?): TextNode = findNode(node, key) as? TextNode ?: error("text node $key not found")
+
+    private companion object {
+        private const val VIEWPORT: Int = 400
+    }
+}
