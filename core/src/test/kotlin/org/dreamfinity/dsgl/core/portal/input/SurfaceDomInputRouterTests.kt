@@ -467,36 +467,36 @@ class SurfaceDomInputRouterTests {
     }
 
     @Test
-    fun `click still fires when the pointer drifts within the drag threshold`() {
-        val (root, router) = createSurfaceRouter("click-drift")
+    fun `click fires when press and release share the target despite pointer motion`() {
+        val (root, router) = createSurfaceRouter("click-same-target")
         var clicks = 0
         val button =
-            ButtonNode("drift", key = "click-drift-button").apply {
-                bounds = Rect(20, 20, 100, 24)
+            ButtonNode("same", key = "click-same-target-button").apply {
+                bounds = Rect(20, 20, 200, 40)
                 onClick { clicks += 1 }
             }
         button.applyParent(root)
 
-        assertTrue(router.handleMouseDown(40, 32, MouseButton.LEFT))
-        assertTrue(router.handleMouseMove(42, 33))
-        assertTrue(router.handleMouseUp(42, 33, MouseButton.LEFT))
+        assertTrue(router.handleMouseDown(40, 30, MouseButton.LEFT))
+        assertTrue(router.handleMouseMove(180, 50))
+        assertTrue(router.handleMouseUp(180, 50, MouseButton.LEFT))
         assertEquals(1, clicks)
     }
 
     @Test
-    fun `click is suppressed once the pointer travels beyond the drag threshold`() {
-        val (root, router) = createSurfaceRouter("click-beyond")
+    fun `click does not fire when the pointer leaves the press target before release`() {
+        val (root, router) = createSurfaceRouter("click-left-target")
         var clicks = 0
         val button =
-            ButtonNode("beyond", key = "click-beyond-button").apply {
+            ButtonNode("leave", key = "click-left-target-button").apply {
                 bounds = Rect(20, 20, 100, 24)
                 onClick { clicks += 1 }
             }
         button.applyParent(root)
 
         assertTrue(router.handleMouseDown(40, 32, MouseButton.LEFT))
-        assertTrue(router.handleMouseMove(60, 32))
-        assertTrue(router.handleMouseUp(60, 32, MouseButton.LEFT))
+        router.handleMouseMove(200, 32)
+        assertTrue(router.handleMouseUp(200, 32, MouseButton.LEFT))
         assertEquals(0, clicks)
     }
 

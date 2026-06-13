@@ -18,7 +18,6 @@ import org.dreamfinity.dsgl.core.event.MouseMoveEvent
 import org.dreamfinity.dsgl.core.event.MouseOverEvent
 import org.dreamfinity.dsgl.core.event.MouseUpEvent
 import org.dreamfinity.dsgl.core.event.MouseWheelEvent
-import kotlin.math.abs
 
 class SurfaceDomInputRouter(
     private val rootProvider: () -> DOMNode?,
@@ -28,9 +27,7 @@ class SurfaceDomInputRouter(
     private val pointerCapture: PointerCaptureSession = PointerCaptureSession()
     private var activeTarget: DOMNode? = null
     private var pressedButton: MouseButton? = null
-    private var draggedSincePress: Boolean = false
-    private var pressX: Int = 0
-    private var pressY: Int = 0
+    private var pressTarget: DOMNode? = null
     private var lastMoveX: Int = Int.MIN_VALUE
     private var lastMoveY: Int = Int.MIN_VALUE
 
@@ -58,7 +55,6 @@ class SurfaceDomInputRouter(
             EventBus.post(move)
             val button = pressedButton
             if (button != null) {
-                markDraggedIfBeyondThreshold(mouseX, mouseY)
                 val drag = MouseDragEvent(prevX, prevY, dx, dy, button)
                 drag.target = pointerCapture.target ?: hoverTarget
                 EventBus.post(drag)
@@ -102,9 +98,7 @@ class SurfaceDomInputRouter(
             }
         }
         pressedButton = button
-        draggedSincePress = false
-        pressX = mouseX
-        pressY = mouseY
+        pressTarget = target
         lastMoveX = mouseX
         lastMoveY = mouseY
         return true
@@ -130,14 +124,14 @@ class SurfaceDomInputRouter(
         up.target = releaseTarget
         EventBus.post(up)
         pointerCapture.target?.endPointerCapture(mouseX, mouseY, button)
-        if (!hadCapture && !draggedSincePress && pressed == button) {
+        if (shouldSynthesizeClick(hadCapture, pressed, button)) {
             val click = MouseClickEvent(mouseX, mouseY, button)
             click.target = hoverTarget
             EventBus.post(click)
         }
 
         pressedButton = null
-        draggedSincePress = false
+        pressTarget = null
         clearActiveTarget()
         releaseDragCapture()
         lastMoveX = mouseX
@@ -209,7 +203,7 @@ class SurfaceDomInputRouter(
         releaseDragCapture()
         clearActiveTarget()
         pressedButton = null
-        draggedSincePress = false
+        pressTarget = null
         lastMoveX = Int.MIN_VALUE
         lastMoveY = Int.MIN_VALUE
     }
@@ -406,14 +400,10 @@ class SurfaceDomInputRouter(
         target.onmouseover?.invoke(event)
     }
 
-    private fun markDraggedIfBeyondThreshold(mouseX: Int, mouseY: Int) {
-        if (draggedSincePress) return
-        if (abs(mouseX - pressX) > CLICK_DRAG_THRESHOLD_PX || abs(mouseY - pressY) > CLICK_DRAG_THRESHOLD_PX) {
-            draggedSincePress = true
-        }
-    }
-
-    private companion object {
-        private const val CLICK_DRAG_THRESHOLD_PX: Int = 3
+    private fun shouldSynthesizeClick(hadCapture: Boolean, pressed: MouseButton?, button: MouseButton): Boolean {
+        if (hadCapture || pressed != button) return false
+        val origin = pressTarget ?: return false
+        val release = hoverTarget ?: return false
+        return isSameHoverNodeLocal(origin, release)
     }
 }
