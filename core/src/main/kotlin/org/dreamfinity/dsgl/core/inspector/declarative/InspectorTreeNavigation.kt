@@ -30,3 +30,14 @@ internal fun stepSelection(paths: List<String>, current: String?, delta: Int): S
     val next = if (index < 0) 0 else (index + delta).coerceIn(0, paths.lastIndex)
     return paths[next]
 }
+
+internal fun resolveNodeByPath(root: DOMNode, path: String?): DOMNode? {
+    if (path == null) return null
+    if (path.isEmpty()) return root
+    var current = root
+    for (token in path.split('/')) {
+        val index = token.toIntOrNull() ?: return null
+        current = current.children.getOrNull(index) ?: return null
+    }
+    return current
+}

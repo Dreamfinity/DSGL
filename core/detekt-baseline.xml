@@ -55,7 +55,7 @@
     <ID>CyclomaticComplexMethod:InspectorController.kt$InspectorController$fun handleMouseDown(mouseX: Int, mouseY: Int, button: MouseButton): Boolean</ID>
     <ID>CyclomaticComplexMethod:InspectorController.kt$InspectorController$private fun applyStyleEdit( selected: DOMNode, property: StyleProperty, operation: EditOperation, step: Float, payload: String?, actionBounds: Rect, )</ID>
     <ID>CyclomaticComplexMethod:InspectorController.kt$InspectorController$private fun buildExpandedDomSnapshot( root: DOMNode, viewportWidth: Int, viewportHeight: Int, ): InspectorDomSnapshot</ID>
-    <ID>CyclomaticComplexMethod:InspectorController.kt$InspectorController$private fun literalFromComputed(style: ComputedStyle, property: StyleProperty): String</ID>
+    <ID>CyclomaticComplexMethod:InspectorComputedStyleSupport.kt$InspectorComputedStyleSupport$fun literalFromComputed(style: ComputedStyle, property: StyleProperty): String</ID>
     <ID>CyclomaticComplexMethod:InspectorController.kt$InspectorController$private fun updateExpandedDrag( mouseX: Int, mouseY: Int, viewportWidth: Int, viewportHeight: Int, )</ID>
     <ID>CyclomaticComplexMethod:InspectorStyleEditorSnapshotBuilder.kt$InspectorStyleEditorSnapshotBuilder$fun build(context: InspectorStyleEditorSnapshotBuildContext): InspectorStyleEditorSnapshotBuildResult</ID>
     <ID>CyclomaticComplexMethod:KeyInput.kt$KeyInput$fun applyShift(ch: Char, shiftDown: Boolean): Char</ID>
@@ -114,7 +114,7 @@
     <ID>LongMethod:DssParser.kt$DssParser$@Suppress("ThrowsCount") private fun parseDeclarations( sourceName: String, text: String, fromIndex: Int, declarations: StyleDeclarations, rootVars: MutableMap&lt;String, String>, allowVariables: Boolean, warnings: ParseWarnings, ): Int</ID>
     <ID>LongMethod:InlineLayoutTests.kt$InlineLayoutTests$private fun createDisplayInlineScenario(rootWidth: Int, inlineContentWidth: Int): Pair&lt;ContainerNode, ContainerNode></ID>
     <ID>LongMethod:InspectorController.kt$InspectorController$private fun buildExpandedDomSnapshot( root: DOMNode, viewportWidth: Int, viewportHeight: Int, ): InspectorDomSnapshot</ID>
-    <ID>LongMethod:InspectorController.kt$InspectorController$private fun literalFromComputed(style: ComputedStyle, property: StyleProperty): String</ID>
+    <ID>LongMethod:InspectorComputedStyleSupport.kt$InspectorComputedStyleSupport$fun literalFromComputed(style: ComputedStyle, property: StyleProperty): String</ID>
     <ID>LongMethod:InspectorStyleEditorSnapshotBuilder.kt$InspectorStyleEditorSnapshotBuilder$fun build(context: InspectorStyleEditorSnapshotBuildContext): InspectorStyleEditorSnapshotBuildResult</ID>
     <ID>LongMethod:ModalDsl.kt$fun UiScope.modalPortal(modals: List&lt;ModalSpec>, modalKey: String = "modal.host", content: UiScope.() -> Unit)</ID>
     <ID>LongMethod:MsdfFontMetaParser.kt$MsdfFontMetaParser$fun parse(rawJson: String): MsdfFontMeta</ID>

@@ -14,6 +14,7 @@ import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.JustifyContent
 import org.dreamfinity.dsgl.core.style.Overflow
+import org.dreamfinity.dsgl.core.style.PositionMode
 import org.dreamfinity.dsgl.core.style.TextWrap
 
 internal fun UiScope.inspectorElementsPanel(
@@ -22,19 +23,100 @@ internal fun UiScope.inspectorElementsPanel(
     expandedPaths: Set<String>,
     onSelect: (String) -> Unit,
     onToggle: (String) -> Unit,
+    layout: InspectorLayoutState,
 ) {
     val rowContext = TreeRowContext(selectedPath, expandedPaths, onSelect, onToggle)
+    val selectedNode = scene.root?.let { resolveNodeByPath(it, selectedPath) }
     div({
         key = "dsgl-inspector-elements"
         style = {
             display = Display.Flex
             flexDirection = FlexDirection.Column
+            flexGrow = 1f
             gap = SECTION_GAP.px
         }
     }) {
-        inspectorTreePane(scene, rowContext)
-        boxModelSection(scene.root?.let { resolveNodeByPath(it, selectedPath) })
+        div({
+            key = "dsgl-inspector-split-row"
+            style = {
+                display = Display.Flex
+                flexDirection = FlexDirection.Row
+                flexGrow = 1f
+            }
+        }) {
+            div({
+                key = "dsgl-inspector-tree-col"
+                style = {
+                    display = Display.Flex
+                    flexDirection = FlexDirection.Column
+                    flexGrow = layout.treeRatio
+                    flexShrink = 1f
+                    flexBasis = 0.px
+                    padding = 4.px
+                }
+            }) {
+                inspectorTreePane(scene, rowContext)
+            }
+            splitter("dsgl-inspector-splitter-h", rowSplitter = true)
+            div({
+                key = "dsgl-inspector-details"
+                style = {
+                    display = Display.Flex
+                    flexDirection = FlexDirection.Column
+                    flexGrow = 1f - layout.treeRatio
+                    flexShrink = 1f
+                    flexBasis = 0.px
+                }
+            }) {
+                div({
+                    key = "dsgl-inspector-box-pane"
+                    style = {
+                        display = Display.Flex
+                        flexDirection = FlexDirection.Column
+                        flexGrow = layout.detailsBoxRatio
+                        flexShrink = 1f
+                        flexBasis = 0.px
+                        overflow = Overflow.Auto
+                        padding = 4.px
+                    }
+                }) {
+                    boxModelSection(selectedNode)
+                }
+                splitter("dsgl-inspector-splitter-v", rowSplitter = false)
+                div({
+                    key = "dsgl-inspector-styles-pane"
+                    style = {
+                        display = Display.Flex
+                        flexDirection = FlexDirection.Column
+                        flexGrow = 1f - layout.detailsBoxRatio
+                        flexShrink = 1f
+                        flexBasis = 0.px
+                        overflow = Overflow.Auto
+                        padding = 4.px
+                    }
+                }) {
+                    inspectorStylesSection(selectedNode)
+                }
+            }
+        }
+        inspectorBreadcrumbs(scene, selectedPath, onSelect)
     }
+}
+
+private fun UiScope.splitter(nodeKey: String, rowSplitter: Boolean) {
+    div({
+        key = nodeKey
+        style = {
+            backgroundColor = SPLITTER_BG
+            flexGrow = 0f
+            flexShrink = 0f
+            if (rowSplitter) {
+                width = SPLITTER_THICKNESS.px
+            } else {
+                height = SPLITTER_THICKNESS.px
+            }
+        }
+    })
 }
 
 private fun UiScope.inspectorTreePane(scene: InspectorScene, context: TreeRowContext) {
@@ -44,8 +126,10 @@ private fun UiScope.inspectorTreePane(scene: InspectorScene, context: TreeRowCon
             display = Display.Flex
             flexDirection = FlexDirection.Column
             gap = ROW_GAP.px
-            maxHeight = TREE_MAX_HEIGHT.px
-            overflowY = Overflow.Auto
+            flexGrow = 1f
+            flexShrink = 1f
+            flexBasis = 0.px
+            overflow = Overflow.Auto
         }
     }) {
         val root = scene.root
@@ -196,20 +280,33 @@ private fun UiScope.boxLayer(
         style = {
             display = Display.Flex
             flexDirection = FlexDirection.Column
-            alignItems = AlignItems.Center
             backgroundColor = background
             padding(LAYER_PAD.px)
             gap = LAYER_GAP.px
         }
     }) {
-        text(name, {
-            key = "$keyPrefix-name"
+        div({
+            key = "$keyPrefix-top-row"
             style = {
-                color = LABEL_COLOR
-                fontSize = BOX_LABEL_FONT.px
+                display = Display.Flex
+                flexDirection = FlexDirection.Row
+                justifyContent = JustifyContent.Center
+                position = PositionMode.Relative
             }
-        })
-        sideNumber("$keyPrefix-top", sides.top)
+        }) {
+            text(name, {
+                key = "$keyPrefix-name"
+                style = {
+                    position = PositionMode.Absolute
+                    left = 0.px
+                    top = 0.px
+                    color = LABEL_COLOR
+                    fontSize = BOX_LABEL_FONT.px
+                    textWrap = TextWrap.NoWrap
+                }
+            })
+            sideNumber("$keyPrefix-top", sides.top)
+        }
         div({
             key = "$keyPrefix-mid"
             style = {
@@ -224,7 +321,16 @@ private fun UiScope.boxLayer(
             inner()
             sideNumber("$keyPrefix-right", sides.right)
         }
-        sideNumber("$keyPrefix-bottom", sides.bottom)
+        div({
+            key = "$keyPrefix-bottom-row"
+            style = {
+                display = Display.Flex
+                flexDirection = FlexDirection.Row
+                justifyContent = JustifyContent.Center
+            }
+        }) {
+            sideNumber("$keyPrefix-bottom", sides.bottom)
+        }
     }
 }
 
@@ -271,17 +377,6 @@ private fun UiScope.hintText(nodeKey: String, message: String) {
     })
 }
 
-private fun resolveNodeByPath(root: DOMNode, path: String?): DOMNode? {
-    if (path == null) return null
-    if (path.isEmpty()) return root
-    var current = root
-    for (token in path.split('/')) {
-        val index = token.toIntOrNull() ?: return null
-        current = current.children.getOrNull(index) ?: return null
-    }
-    return current
-}
-
 private class TreeRowContext(
     val selectedPath: String?,
     val expandedPaths: Set<String>,
@@ -308,13 +403,14 @@ private const val INDENT_PX: Int = 16
 private const val TWISTY_PX: Int = 18
 private const val EXPANDER_PAD_H: Int = 6
 private const val EXPANDER_PAD_V: Int = 2
-private const val TREE_MAX_HEIGHT: Int = 320
+private const val SPLITTER_THICKNESS: Int = 2
 private const val LAYER_PAD: Int = 8
 private const val LAYER_GAP: Int = 4
-private const val BOX_LABEL_FONT: Int = 14
-private const val NUMBER_FONT: Int = 18
+private const val BOX_LABEL_FONT: Int = 24
+private const val NUMBER_FONT: Int = 24
 private const val CONTENT_PAD: Int = 8
 private const val CONTENT_MIN_WIDTH: Int = 80
+private const val SPLITTER_BG: Int = 0xFF3F4A57.toInt()
 private const val ROW_BG: Int = 0x00000000
 private const val EXPANDER_BG: Int = 0x33405A74
 private const val SELECTED_BG: Int = 0xFF2E4A66.toInt()

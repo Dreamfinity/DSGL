@@ -7,6 +7,7 @@ import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.dsl.text
+import org.dreamfinity.dsgl.core.dsl.ui
 import org.dreamfinity.dsgl.core.event.KeyCodes
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.hooks.DomainHookRenderBuild
@@ -23,6 +24,7 @@ import org.dreamfinity.dsgl.core.portal.system.SystemPortalLane
 import org.dreamfinity.dsgl.core.style.AlignItems
 import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
+import org.dreamfinity.dsgl.core.style.JustifyContent
 import org.dreamfinity.dsgl.core.style.StyleApplicationScope
 import org.dreamfinity.dsgl.core.style.TextWrap
 
@@ -44,6 +46,7 @@ internal class DeclarativeInspectorPortalEntry(
         )
     private val scene: InspectorScene = InspectorScene()
     private val viewState: InspectorViewState = InspectorViewState()
+    private val layout: InspectorLayoutState = InspectorLayoutState()
     private val inspectorBuild: DomainHookRenderBuild =
         DomainHookRenderBuild(
             rootFactory = {
@@ -57,18 +60,21 @@ internal class DeclarativeInspectorPortalEntry(
                 }
             },
             styleScope = StyleApplicationScope.System,
-            buildBlock = { declarativeInspectorShell(scene, viewState) },
+            buildBlock = { declarativeInspectorShell(scene, viewState, layout) },
         )
     private val headerControlsNode: DOMNode = buildInspectorHeaderControls(inspectorController)
     override val node: DOMNode = floatingPanel.node()
     private var viewportWidth: Int = 1
     private var viewportHeight: Int = 1
-    private var lastContentHeight: Int = -1
+    private var pendingScrollToSelection: Boolean = false
+    private var lastBodyWidth: Int = -1
+    private var lastBodyHeight: Int = -1
 
     init {
         floatingPanel.setHeaderContent(headerControlsNode)
         floatingPanel.setBodyContent(inspectorBuild.root)
         viewState.onChanged = { inspectorBuild.markDirty() }
+        layout.onChanged = { inspectorBuild.markDirty() }
     }
 
     override fun enablesDomInputFallbackRouting(): Boolean = true
@@ -98,6 +104,13 @@ internal class DeclarativeInspectorPortalEntry(
             floatingPanel.syncPanelRect(null)
             return
         }
+        if (pendingScrollToSelection) {
+            pendingScrollToSelection = false
+            scrollSelectedIntoView(inspectorBuild.root, viewState.selectedPath)
+        }
+        if (layout.dragging) {
+            applySplitterDrag(inspectorBuild.root, layout, frame.cursorX, frame.cursorY)
+        }
         updateInspectedScene(scene, inspectorBuild, frame)
         val minimized = inspectorController.panelState == InspectorPanelState.Minimized
         floatingPanel.setBodyContent(if (minimized) null else inspectorBuild.root)
@@ -110,39 +123,49 @@ internal class DeclarativeInspectorPortalEntry(
             style = inspectorFloatingPanelStyle(),
         )
         val rect = state.panelState.currentRectOrNull() ?: defaultInspectorPanelRect(viewportWidth, viewportHeight)
-        val contentHeight = inspectorBuild.root.bounds.height
-        val fitted =
-            when {
-                minimized -> Rect(rect.x, rect.y, rect.width, COLLAPSED_HEIGHT)
-                contentHeight > 0 && (contentHeight != lastContentHeight || rect.height <= COLLAPSED_HEIGHT) -> {
-                    lastContentHeight = contentHeight
-                    val desired =
-                        (panelChromeHeight(floatingPanel) + contentHeight)
-                            .coerceIn(INSPECTOR_MIN_HEIGHT, maxAutoPanelHeight(viewportHeight))
-                    Rect(rect.x, rect.y, rect.width, desired)
-                }
-                else -> rect
-            }
-        state.panelState.updateFromRect(fitted)
+        val resolved = if (minimized) Rect(rect.x, rect.y, rect.width, COLLAPSED_HEIGHT) else rect
+        state.panelState.updateFromRect(resolved)
         if (state.dragSession.active) {
             floatingPanel.handleMouseMove(frame.cursorX, frame.cursorY, viewportWidth, viewportHeight) { }
         } else {
             floatingPanel.syncPanelRect(state.panelState.currentRectOrNull())
         }
+
+        val body = if (minimized) null else floatingPanel.bodyRect()
+        if (body != null && (body.width != lastBodyWidth || body.height != lastBodyHeight)) {
+            lastBodyWidth = body.width
+            lastBodyHeight = body.height
+            inspectorBuild.root.applyStyle {
+                width = body.width.px
+                height = body.height.px
+            }
+        }
     }
 
     override fun handleMouseDown(mouseX: Int, mouseY: Int, button: MouseButton): Boolean {
         if (!state.active) return false
+        if (button == MouseButton.LEFT) {
+            val splitter = hitTestSplitter(inspectorBuild.root, mouseX, mouseY)
+            if (splitter != null) {
+                layout.beginDrag(splitter)
+                return true
+            }
+        }
         return floatingPanel.handleMouseDown(mouseX, mouseY, button, includeCloseButton = false)
     }
 
     override fun handleMouseMove(mouseX: Int, mouseY: Int): Boolean {
         if (!state.active) return false
+        if (layout.dragging) return true
         return floatingPanel.handleMouseMove(mouseX, mouseY, viewportWidth, viewportHeight) { }
     }
 
     override fun handleMouseUp(mouseX: Int, mouseY: Int, button: MouseButton): Boolean {
         if (!state.active) return false
+        if (layout.dragging) {
+            layout.endDrag()
+            return true
+        }
         return floatingPanel.handleMouseUp(mouseX, mouseY, button, viewportWidth, viewportHeight) { }
     }
 
@@ -159,10 +182,12 @@ internal class DeclarativeInspectorPortalEntry(
                             this.viewState.selectedPath
                                 ?.let { this.viewState.toggleExpanded(it) }
                         }
+
                         KeyCodes.LEFT -> {
                             this.viewState.selectedPath
                                 ?.let { this.viewState.collapse(it) }
                         }
+
                         KeyCodes.RIGHT -> {
                             this.viewState.selectedPath
                                 ?.let { this.viewState.expand(it) }
@@ -174,6 +199,7 @@ internal class DeclarativeInspectorPortalEntry(
         val paths = visibleTreeRows(root, viewState.expandedPaths).map { it.path }
         val next = stepSelection(paths, viewState.selectedPath, delta) ?: return false
         viewState.selectedPath = next
+        pendingScrollToSelection = true
         return true
     }
 }
@@ -190,46 +216,96 @@ private fun updateInspectedScene(
     }
 }
 
-private fun panelChromeHeight(panel: FloatingPanel): Int {
-    val panelRect = panel.panelRect()
-    val bodyRect = panel.bodyRect()
-    if (panelRect != null && bodyRect != null && bodyRect.height > 0) {
-        val chrome = (bodyRect.y - panelRect.y) + ((panelRect.y + panelRect.height) - (bodyRect.y + bodyRect.height))
-        if (chrome > 0) {
-            return chrome
-        }
+private fun hitTestSplitter(root: DOMNode, x: Int, y: Int): InspectorSplitter? {
+    if (findNodeByKey(root, "dsgl-inspector-splitter-h")?.bounds?.contains(x, y) == true) {
+        return InspectorSplitter.Tree
     }
-    return FALLBACK_CHROME_HEIGHT
+    if (findNodeByKey(root, "dsgl-inspector-splitter-v")?.bounds?.contains(x, y) == true) {
+        return InspectorSplitter.Details
+    }
+    return null
 }
 
-private fun maxAutoPanelHeight(viewportHeight: Int): Int =
-    MAX_AUTO_HEIGHT.coerceAtMost((viewportHeight - MIN_INSET * 2).coerceAtLeast(INSPECTOR_MIN_HEIGHT))
-
-private fun buildInspectorHeaderControls(controller: InspectorController): DOMNode {
-    val container = ContainerNode(stackLayout = false, key = "dsgl-inspector-header-controls")
-    container.applyStyle {
-        display = Display.Flex
-        flexDirection = FlexDirection.Row
-        alignItems = AlignItems.Center
-        gap = HEADER_GAP.px
-    }
-    val scope = UiScope(container)
-    scope.text(INSPECTOR_TITLE, {
-        key = "dsgl-inspector-header-title"
-        style = {
-            color = HEADER_TEXT_COLOR
-            fontSize = HEADER_FONT.px
-            textWrap = TextWrap.NoWrap
+private fun applySplitterDrag(
+    root: DOMNode,
+    layout: InspectorLayoutState,
+    x: Int,
+    y: Int,
+) {
+    when (layout.activeSplitter) {
+        InspectorSplitter.Tree -> {
+            val container = findNodeByKey(root, "dsgl-inspector-split-row")?.bounds ?: return
+            if (container.width > 0) {
+                layout.treeRatio = (x - container.x).toFloat() / container.width
+            }
         }
-    })
-    scope.div({
-        key = "dsgl-inspector-header-spacer"
-        style = { flexGrow = HEADER_SPACER_GROW }
-    })
-    scope.headerButton(MINIMIZE_GLYPH, "dsgl-inspector-header-minimize") { controller.onPanelMinimizeTogglePressed() }
-    scope.headerButton(CLOSE_GLYPH, "dsgl-inspector-header-close") { controller.toggle() }
-    return container
+
+        InspectorSplitter.Details -> {
+            val container = findNodeByKey(root, "dsgl-inspector-details")?.bounds ?: return
+            if (container.height > 0) {
+                layout.detailsBoxRatio = (y - container.y).toFloat() / container.height
+            }
+        }
+
+        null -> Unit
+    }
 }
+
+private fun scrollSelectedIntoView(root: DOMNode, selectedPath: String?) {
+    val path = selectedPath ?: return
+    val pane = findNodeByKey(root, "dsgl-inspector-tree-pane") ?: return
+    val row = findNodeByKey(root, "row:$path") ?: return
+    val scroll = pane.scrollContainerState()
+    val newScrollY =
+        scrollOffsetToReveal(
+            rowTop = row.bounds.y,
+            rowHeight = row.bounds.height,
+            viewportTop = scroll.viewportRect.y,
+            viewportHeight = scroll.viewportRect.height,
+            currentScrollY = scroll.scrollY,
+            maxScrollY = scroll.maxScrollY,
+        )
+    pane.setScrollOffsets(scroll.scrollX, newScrollY)
+}
+
+private fun buildInspectorHeaderControls(controller: InspectorController): DOMNode =
+    ui {
+        div({
+            overlapChildren = false
+            key = "dsgl-inspector-header-controls"
+            style = {
+                display = Display.Flex
+                flexDirection = FlexDirection.Row
+                alignItems = AlignItems.Center
+                justifyContent = JustifyContent.SpaceBetween
+                gap = HEADER_GAP.px
+                padding = 8.px
+                width = 100.percent
+            }
+        }) {
+            text(INSPECTOR_TITLE, {
+                key = "dsgl-inspector-header-title"
+                style = {
+                    fontSize = HEADER_FONT.px
+                    textWrap = TextWrap.NoWrap
+                }
+            })
+            div({
+                style = {
+                    display = Display.Flex
+                    flexDirection = FlexDirection.Row
+                    alignItems = AlignItems.Center
+                    gap = HEADER_GAP.px
+                }
+            }) {
+                headerButton(
+                    MINIMIZE_GLYPH,
+                    "dsgl-inspector-header-minimize",
+                ) { controller.onPanelMinimizeTogglePressed() }
+                headerButton(CLOSE_GLYPH, "dsgl-inspector-header-close") { controller.toggle() }
+            }
+        }
+    }.root
 
 private fun UiScope.headerButton(label: String, nodeKey: String, onPress: () -> Unit) {
     button(label, {
@@ -261,22 +337,19 @@ private const val INSPECTOR_ORDER: Int = 100
 private const val INSPECTOR_TITLE: String = "Inspector"
 private const val MINIMIZE_GLYPH: String = "-"
 private const val CLOSE_GLYPH: String = "x"
-private const val INSPECTOR_MIN_WIDTH: Int = 240
-private const val INSPECTOR_MIN_HEIGHT: Int = 160
+private const val INSPECTOR_MIN_WIDTH: Int = 360
+private const val INSPECTOR_MIN_HEIGHT: Int = 200
 private const val COLLAPSED_HEIGHT: Int = 64
-private const val MAX_AUTO_HEIGHT: Int = 600
-private const val FALLBACK_CHROME_HEIGHT: Int = 64
-private const val DEFAULT_WIDTH: Int = 360
-private const val DEFAULT_HEIGHT: Int = 320
+private const val DEFAULT_WIDTH: Int = 680
+private const val DEFAULT_HEIGHT: Int = 460
 private const val DEFAULT_MARGIN: Int = 40
 private const val MIN_INSET: Int = 2
 private const val SHELL_GAP: Int = 6
 private const val SHELL_PADDING: Int = 4
 private const val HEADER_GAP: Int = 4
-private const val HEADER_FONT: Int = 18
+private const val HEADER_FONT: Int = 24
 private const val HEADER_BUTTON_PADDING_H: Int = 8
 private const val HEADER_BUTTON_PADDING_V: Int = 4
-private const val HEADER_SPACER_GROW: Float = 1f
 private const val HEADER_BUTTON_BG: Int = 0x3346596E
 private const val HEADER_BUTTON_BORDER: Int = 0x775E738C
 private const val HEADER_TEXT_COLOR: Int = 0xFFE6EDF6.toInt()

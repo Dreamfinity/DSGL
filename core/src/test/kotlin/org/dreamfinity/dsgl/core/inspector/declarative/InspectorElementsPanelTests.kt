@@ -108,6 +108,7 @@ class InspectorElementsPanelTests {
 
     private fun buildPanel(scene: InspectorScene): DomainHookRenderBuild {
         val viewState = InspectorViewState()
+        val layout = InspectorLayoutState()
         val build =
             DomainHookRenderBuild(
                 rootFactory = {
@@ -115,13 +116,16 @@ class InspectorElementsPanelTests {
                         applyStyle {
                             display = Display.Flex
                             flexDirection = FlexDirection.Column
+                            width = VIEWPORT.px
+                            height = VIEWPORT.px
                         }
                     }
                 },
                 styleScope = StyleApplicationScope.System,
-                buildBlock = { declarativeInspectorShell(scene, viewState) },
+                buildBlock = { declarativeInspectorShell(scene, viewState, layout) },
             )
         viewState.onChanged = { build.markDirty() }
+        layout.onChanged = { build.markDirty() }
         return build
     }
 

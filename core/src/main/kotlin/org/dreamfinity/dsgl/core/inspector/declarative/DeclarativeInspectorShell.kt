@@ -9,7 +9,11 @@ import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.TextWrap
 
-internal fun UiScope.declarativeInspectorShell(scene: InspectorScene, viewState: InspectorViewState) {
+internal fun UiScope.declarativeInspectorShell(
+    scene: InspectorScene,
+    viewState: InspectorViewState,
+    layout: InspectorLayoutState,
+) {
     var activeTab by useState(InspectorTab.Elements)
     div({
         key = "dsgl-inspector-tabbar"
@@ -28,6 +32,8 @@ internal fun UiScope.declarativeInspectorShell(scene: InspectorScene, viewState:
         style = {
             display = Display.Flex
             flexDirection = FlexDirection.Column
+            flexGrow = 1f
+            minHeight = 0.px
             gap = CONTENT_GAP.px
         }
     }) {
@@ -39,6 +45,7 @@ internal fun UiScope.declarativeInspectorShell(scene: InspectorScene, viewState:
                     expandedPaths = viewState.expandedPaths,
                     onSelect = { viewState.selectedPath = it },
                     onToggle = { viewState.toggleExpanded(it) },
+                    layout = layout,
                 )
             else ->
                 text(activeTab.placeholder, {
@@ -74,11 +81,11 @@ private fun UiScope.inspectorTabButton(tab: InspectorTab, selected: Boolean, onS
 }
 
 private const val TAB_GAP: Int = 4
-private const val TAB_FONT: Int = 18
+private const val TAB_FONT: Int = 24
 private const val TAB_PADDING_H: Int = 8
 private const val TAB_PADDING_V: Int = 4
 private const val CONTENT_GAP: Int = 4
-private const val CONTENT_FONT: Int = 18
+private const val CONTENT_FONT: Int = 24
 private const val TAB_ACTIVE_BG: Int = 0xFF2E3A49.toInt()
 private const val TAB_INACTIVE_BG: Int = 0xFF1B2531.toInt()
 private const val TAB_ACTIVE_BORDER: Int = 0xFF5E738C.toInt()
