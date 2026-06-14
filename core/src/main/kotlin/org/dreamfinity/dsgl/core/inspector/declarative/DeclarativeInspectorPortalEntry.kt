@@ -204,12 +204,13 @@ internal class DeclarativeInspectorPortalEntry(
     }
 }
 
-private fun updateInspectedScene(
+internal fun updateInspectedScene(
     scene: InspectorScene,
     build: DomainHookRenderBuild,
     frame: SystemPortalFrameContext,
 ) {
     scene.root = frame.inspectedRoot
+    scene.hookRuntime = frame.inspectedHookOwner?.hookRuntime()
     if (frame.inspectedLayoutRevision != scene.layoutRevision) {
         scene.layoutRevision = frame.inspectedLayoutRevision
         build.markDirty()

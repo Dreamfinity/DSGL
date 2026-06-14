@@ -275,6 +275,8 @@ internal class ComponentHookContext(
         syntheticCounterByScope.clear()
     }
 
+    fun inspectionEntries(): List<Pair<HookPath, HookEntry>> = entriesByPath.entries.map { it.key to it.value }
+
     fun resolveNamedEntry(
         scopeSegments: List<String>,
         delegateName: String,
@@ -801,6 +803,35 @@ internal class ComponentHookRuntime {
     fun debugComponentContextCount(): Int = contextsByComponent.size
 
     fun debugTotalEntryCount(): Int = contextsByComponent.values.sumOf { context -> context.entryCount() }
+
+    internal fun inspectComponentTree(): ComponentTreeSnapshot {
+        val rootPath = ComponentInstanceId.root(this).debugPath()
+        val components =
+            contextsByComponent.values.map { context ->
+                val segments = context.componentId.segments
+                ComponentSnapshot(
+                    path = context.componentId.debugPath(),
+                    parentPath =
+                        when {
+                            segments.isEmpty() -> null
+                            segments.size == 1 -> rootPath
+                            else -> segments.dropLast(1).joinToString(".") { it.debugLabel() }
+                        },
+                    label =
+                        if (segments.isEmpty()) {
+                            rootPath
+                        } else {
+                            prettyComponentLabel(segments.last().name, segments.last().debugLabel())
+                        },
+                    depth = segments.size,
+                    hooks =
+                        context.inspectionEntries().map { (hookPath, entry) ->
+                            hookCellSnapshot(hookPath.toString(), entry)
+                        },
+                )
+            }
+        return buildComponentTreeSnapshot(components)
+    }
 
     private fun resolveNamedEntryWithSignature(
         frame: ComponentFrame,

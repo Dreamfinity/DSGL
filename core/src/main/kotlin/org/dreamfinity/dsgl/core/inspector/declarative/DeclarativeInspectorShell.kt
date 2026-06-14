@@ -47,7 +47,13 @@ internal fun UiScope.declarativeInspectorShell(
                     onToggle = { viewState.toggleExpanded(it) },
                     layout = layout,
                 )
-            else ->
+            InspectorTab.Components ->
+                inspectorComponentsPanel(
+                    scene = scene,
+                    selectedComponentPath = viewState.selectedComponentPath,
+                    onSelectComponent = { viewState.selectedComponentPath = it },
+                )
+            InspectorTab.Profiler ->
                 text(activeTab.placeholder, {
                     key = "dsgl-inspector-tab-content-text"
                     style = {

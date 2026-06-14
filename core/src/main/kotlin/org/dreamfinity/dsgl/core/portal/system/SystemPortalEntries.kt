@@ -3,6 +3,7 @@ package org.dreamfinity.dsgl.core.portal.system
 import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.event.MouseButton
+import org.dreamfinity.dsgl.core.hooks.HookOwner
 import org.dreamfinity.dsgl.core.portal.PortalDismissPolicy
 import org.dreamfinity.dsgl.core.portal.PortalEntry
 import org.dreamfinity.dsgl.core.portal.PortalEntryBounds
@@ -45,6 +46,7 @@ class SystemPortalEntryState(
 internal data class SystemPortalFrameContext(
     val inspectedRoot: DOMNode?,
     val inspectedLayoutRevision: Long,
+    val inspectedHookOwner: HookOwner?,
     val cursorX: Int,
     val cursorY: Int,
     val inspectorPointerCaptured: Boolean,

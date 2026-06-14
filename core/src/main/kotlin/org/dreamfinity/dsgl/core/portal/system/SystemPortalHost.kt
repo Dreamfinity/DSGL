@@ -13,6 +13,7 @@ import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.event.FocusManager
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.hooks.DomainHookRenderBuild
+import org.dreamfinity.dsgl.core.hooks.HookOwner
 import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.inspector.InspectorPanelState
 import org.dreamfinity.dsgl.core.inspector.declarative.DeclarativeInspectorPortalEntry
@@ -85,6 +86,7 @@ class SystemPortalHost(
         SystemPortalFrameContext(
             inspectedRoot = null,
             inspectedLayoutRevision = 0L,
+            inspectedHookOwner = null,
             cursorX = 0,
             cursorY = 0,
             inspectorPointerCaptured = false,
@@ -104,6 +106,17 @@ class SystemPortalHost(
     }
 
     fun systemInspectorColorPickerService(): SystemColorPickerPortalService = colorPickerEntry
+
+    fun isDeclarativeInspectorActive(): Boolean =
+        inspectorEntry is DeclarativeInspectorPortalEntry && inspectorController.active
+
+    fun declarativeInspectorContainsPoint(mouseX: Int, mouseY: Int): Boolean {
+        if (!isDeclarativeInspectorActive()) return false
+        val rect =
+            inspectorEntry.state.panelState
+                .currentRectOrNull() ?: return false
+        return rect.contains(mouseX, mouseY)
+    }
 
     fun isSystemColorPickerOpen(): Boolean = colorPickerEntry.isOpen()
 
@@ -169,6 +182,7 @@ class SystemPortalHost(
     fun syncFrame(
         inspectedRoot: DOMNode?,
         inspectedLayoutRevision: Long,
+        inspectedHookOwner: HookOwner? = null,
         cursorX: Int,
         cursorY: Int,
         inspectorPointerCaptured: Boolean,
@@ -177,6 +191,7 @@ class SystemPortalHost(
             SystemPortalFrameContext(
                 inspectedRoot = inspectedRoot,
                 inspectedLayoutRevision = inspectedLayoutRevision,
+                inspectedHookOwner = inspectedHookOwner,
                 cursorX = cursorX,
                 cursorY = cursorY,
                 inspectorPointerCaptured = inspectorPointerCaptured,

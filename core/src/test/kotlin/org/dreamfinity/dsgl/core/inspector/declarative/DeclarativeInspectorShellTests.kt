@@ -59,14 +59,14 @@ class DeclarativeInspectorShellTests {
     }
 
     @Test
-    fun `switching to a non-elements tab shows its placeholder`() {
+    fun `switching to the profiler tab shows its placeholder`() {
         val build = newShellBuild()
         build.rebuildIfDirty()
         build.tree.render(ctx, VIEWPORT, VIEWPORT)
 
-        val componentsTab =
-            findNode(build.root, "dsgl-inspector-tab-components") ?: error("components tab missing")
-        val rect = componentsTab.bounds
+        val profilerTab =
+            findNode(build.root, "dsgl-inspector-tab-profiler") ?: error("profiler tab missing")
+        val rect = profilerTab.bounds
         dispatchClick(
             build.root,
             MouseClickEvent(rect.x + rect.width / 2, rect.y + rect.height / 2, MouseButton.LEFT),
@@ -76,7 +76,7 @@ class DeclarativeInspectorShellTests {
         build.tree.render(ctx, VIEWPORT, VIEWPORT)
 
         val content = findText(build.root, "dsgl-inspector-tab-content-text")
-        assertEquals(InspectorTab.Components.placeholder, content.text)
+        assertEquals(InspectorTab.Profiler.placeholder, content.text)
         assertNull(findNode(build.root, "dsgl-inspector-elements"))
     }
 

@@ -364,7 +364,11 @@ abstract class DsglScreenHost(
         val inspectorBlocks =
             systemPortalInputEnabled &&
                 (
-                    inspectorPointerCaptured || inspector.shouldConsumePointer(dsglMouseX, dsglMouseY)
+                    if (systemPortalHost.isDeclarativeInspectorActive()) {
+                        systemPortalHost.declarativeInspectorContainsPoint(dsglMouseX, dsglMouseY)
+                    } else {
+                        inspectorPointerCaptured || inspector.shouldConsumePointer(dsglMouseX, dsglMouseY)
+                    }
                 )
         return DomainSurfaceFrameState(
             appPortalRenderEnabled = appPortalRenderEnabled,
@@ -479,6 +483,7 @@ abstract class DsglScreenHost(
         systemPortalHost.syncFrame(
             inspectedRoot = tree.root,
             inspectedLayoutRevision = layoutRevision,
+            inspectedHookOwner = window,
             cursorX = dsglMouseX,
             cursorY = dsglMouseY,
             inspectorPointerCaptured = inspectorPointerCaptured,
@@ -987,6 +992,7 @@ abstract class DsglScreenHost(
     ): Boolean {
         val keyboardBlocked =
             inspector.active &&
+                !systemPortalHost.isDeclarativeInspectorActive() &&
                 (
                     inspector.shouldConsumeKeyboard(inspectorMouseX, inspectorMouseY) ||
                         inspector.mode == InspectorMode.Locked
@@ -1091,6 +1097,7 @@ abstract class DsglScreenHost(
         systemPortalHost.syncFrame(
             inspectedRoot = tree.root,
             inspectedLayoutRevision = layoutRevision,
+            inspectedHookOwner = window,
             cursorX = inputEvent.mouseX,
             cursorY = inputEvent.mouseY,
             inspectorPointerCaptured = inspectorPointerCaptured,
@@ -1527,6 +1534,7 @@ abstract class DsglScreenHost(
         }
         val keyboardBlocked =
             inspector.active &&
+                !systemPortalHost.isDeclarativeInspectorActive() &&
                 (
                     inspector.shouldConsumeKeyboard(inspectorMouseX, inspectorMouseY) ||
                         inspector.mode == InspectorMode.Locked
@@ -1552,6 +1560,7 @@ abstract class DsglScreenHost(
         }
         val keyboardBlocked =
             inspector.active &&
+                !systemPortalHost.isDeclarativeInspectorActive() &&
                 (
                     inspector.shouldConsumeKeyboard(inspectorMouseX, inspectorMouseY) ||
                         inspector.mode == InspectorMode.Locked
@@ -1653,6 +1662,9 @@ abstract class DsglScreenHost(
             return true
         }
 
+        if (systemPortalHost.isDeclarativeInspectorActive()) {
+            return systemPortalHost.declarativeInspectorContainsPoint(mouseX, mouseY)
+        }
         val inspectorConsumesPointer = inspector.shouldConsumePointer(mouseX, mouseY)
         if (!inspectorConsumesPointer) return false
         if (!buttonPressed && mouseButton != -1) {
