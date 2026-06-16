@@ -3,7 +3,6 @@ package org.dreamfinity.dsgl.core.inspector.declarative
 import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.dom.applyParent
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
-import org.dreamfinity.dsgl.core.dom.elements.TextNode
 import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.event.MouseButton
@@ -15,8 +14,8 @@ import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.StyleApplicationScope
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -59,7 +58,7 @@ class DeclarativeInspectorShellTests {
     }
 
     @Test
-    fun `switching to the profiler tab shows its placeholder`() {
+    fun `switching to the profiler tab shows the profiler panel`() {
         val build = newShellBuild()
         build.rebuildIfDirty()
         build.tree.render(ctx, VIEWPORT, VIEWPORT)
@@ -75,8 +74,8 @@ class DeclarativeInspectorShellTests {
         build.rebuildIfDirty()
         build.tree.render(ctx, VIEWPORT, VIEWPORT)
 
-        val content = findText(build.root, "dsgl-inspector-tab-content-text")
-        assertEquals(InspectorTab.Profiler.placeholder, content.text)
+        assertNotNull(findNode(build.root, "dsgl-inspector-profiler"))
+        assertNotNull(findNode(build.root, "dsgl-inspector-profiler-empty"))
         assertNull(findNode(build.root, "dsgl-inspector-elements"))
     }
 
@@ -126,8 +125,6 @@ class DeclarativeInspectorShellTests {
         }
         return null
     }
-
-    private fun findText(node: DOMNode, key: Any?): TextNode = findNode(node, key) as? TextNode ?: error("text node $key not found")
 
     private companion object {
         private const val VIEWPORT: Int = 400

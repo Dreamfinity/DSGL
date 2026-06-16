@@ -269,8 +269,12 @@ internal class ComponentHookContext(
     var lastVisitedRenderEpoch: Long = -1L
         private set
 
+    var renderCount: Long = 0L
+        private set
+
     fun beginRender(renderEpoch: Long) {
         lastVisitedRenderEpoch = renderEpoch
+        renderCount += 1L
         claimedPathsThisRender.clear()
         syntheticCounterByScope.clear()
     }
@@ -466,6 +470,13 @@ internal class ComponentHookRuntime {
         val registrationsInOrder: List<EffectRenderRegistration>,
     )
 
+    private data class ComponentDisplay(
+        val path: String,
+        val parentPath: String?,
+        val label: String,
+        val depth: Int,
+    )
+
     private val contextsByComponent: MutableMap<ComponentInstanceId, ComponentHookContext> = linkedMapOf()
     private val enteredComponentIdsThisRender: MutableSet<ComponentInstanceId> = linkedSetOf()
     private val componentStack: ArrayDeque<ComponentFrame> = ArrayDeque()
@@ -484,6 +495,14 @@ internal class ComponentHookRuntime {
     private val windowSubclassCacheByClassName: MutableMap<String, Boolean> = linkedMapOf()
     private var currentInferenceLeafCallSite: HookCallSite? = null
 
+    private var profilingEnabled: Boolean = false
+    private var renderPhaseStartNanos: Long = 0L
+    private var lastRenderPhaseDurationNanos: Long = 0L
+
+    fun setProfilingEnabled(enabled: Boolean) {
+        profilingEnabled = enabled
+    }
+
     fun beginRender(owner: Any, sessionMode: HookRenderSessionMode = HookRenderSessionMode.Normal) {
         ensureNotActiveRender()
         pendingEffectCommitBatch = null
@@ -491,6 +510,9 @@ internal class ComponentHookRuntime {
         renderSessionMode = sessionMode
         renderAbortedByHotReloadRemount = false
         renderEpoch += 1L
+        if (profilingEnabled) {
+            renderPhaseStartNanos = System.nanoTime()
+        }
         enteredComponentIdsThisRender.clear()
         componentStack.clear()
         pendingStorageHookBindings.clear()
@@ -557,6 +579,10 @@ internal class ComponentHookRuntime {
                 visitedComponents = enteredComponentIdsThisRender.toSet(),
                 registrationsInOrder = renderEffectRegistrations.values.toList(),
             )
+
+        if (profilingEnabled) {
+            lastRenderPhaseDurationNanos = System.nanoTime() - renderPhaseStartNanos
+        }
 
         clearRenderSessionStateOnly()
     }
@@ -808,22 +834,12 @@ internal class ComponentHookRuntime {
         val rootPath = ComponentInstanceId.root(this).debugPath()
         val components =
             contextsByComponent.values.map { context ->
-                val segments = context.componentId.segments
+                val display = componentDisplay(context, rootPath)
                 ComponentSnapshot(
-                    path = context.componentId.debugPath(),
-                    parentPath =
-                        when {
-                            segments.isEmpty() -> null
-                            segments.size == 1 -> rootPath
-                            else -> segments.dropLast(1).joinToString(".") { it.debugLabel() }
-                        },
-                    label =
-                        if (segments.isEmpty()) {
-                            rootPath
-                        } else {
-                            prettyComponentLabel(segments.last().name, segments.last().debugLabel())
-                        },
-                    depth = segments.size,
+                    path = display.path,
+                    parentPath = display.parentPath,
+                    label = display.label,
+                    depth = display.depth,
                     hooks =
                         context.inspectionEntries().map { (hookPath, entry) ->
                             hookCellSnapshot(hookPath.toString(), entry)
@@ -831,6 +847,47 @@ internal class ComponentHookRuntime {
                 )
             }
         return buildComponentTreeSnapshot(components)
+    }
+
+    internal fun inspectRenderProfile(): RenderProfileSnapshot {
+        val rootPath = ComponentInstanceId.root(this).debugPath()
+        val stats =
+            contextsByComponent.values.map { context ->
+                val display = componentDisplay(context, rootPath)
+                ComponentRenderStat(
+                    path = display.path,
+                    label = display.label,
+                    depth = display.depth,
+                    renderCount = context.renderCount,
+                    lastRenderedEpoch = context.lastVisitedRenderEpoch,
+                )
+            }
+        return RenderProfileSnapshot(
+            profiling = profilingEnabled,
+            currentEpoch = renderEpoch,
+            lastRenderDurationNanos = lastRenderPhaseDurationNanos,
+            components = orderRenderStatsByCost(stats),
+        )
+    }
+
+    private fun componentDisplay(context: ComponentHookContext, rootPath: String): ComponentDisplay {
+        val segments = context.componentId.segments
+        return ComponentDisplay(
+            path = context.componentId.debugPath(),
+            parentPath =
+                when {
+                    segments.isEmpty() -> null
+                    segments.size == 1 -> rootPath
+                    else -> segments.dropLast(1).joinToString(".") { it.debugLabel() }
+                },
+            label =
+                if (segments.isEmpty()) {
+                    rootPath
+                } else {
+                    prettyComponentLabel(segments.last().name, segments.last().debugLabel())
+                },
+            depth = segments.size,
+        )
     }
 
     private fun resolveNamedEntryWithSignature(

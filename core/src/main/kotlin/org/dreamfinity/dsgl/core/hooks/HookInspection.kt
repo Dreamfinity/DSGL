@@ -21,6 +21,30 @@ internal data class ComponentTreeSnapshot(
     val components: List<ComponentSnapshot>,
 )
 
+internal data class ComponentRenderStat(
+    val path: String,
+    val label: String,
+    val depth: Int,
+    val renderCount: Long,
+    val lastRenderedEpoch: Long,
+)
+
+internal data class RenderProfileSnapshot(
+    val profiling: Boolean,
+    val currentEpoch: Long,
+    val lastRenderDurationNanos: Long,
+    val components: List<ComponentRenderStat>,
+)
+
+internal fun orderRenderStatsByCost(stats: List<ComponentRenderStat>): List<ComponentRenderStat> =
+    stats.sortedWith(compareByDescending<ComponentRenderStat> { it.renderCount }.thenBy { it.path })
+
+internal fun formatDurationNanos(nanos: Long): String {
+    if (nanos <= 0L) return "0 us"
+    val micros = nanos / NANOS_PER_MICRO
+    return if (micros < MICROS_PER_MILLI) "$micros us" else "${micros / MICROS_PER_MILLI} ms"
+}
+
 internal fun hookCellSnapshot(name: String, entry: HookEntry): HookCellSnapshot =
     HookCellSnapshot(
         name = name,
@@ -121,3 +145,5 @@ private const val MAX_HOOK_VALUE_LENGTH: Int = 80
 private const val ELLIPSIS: String = "..."
 private const val INFERRED_PREFIX: String = "inferred_"
 private const val KEY_MARKER: String = "[key="
+private const val NANOS_PER_MICRO: Long = 1_000L
+private const val MICROS_PER_MILLI: Long = 1_000L

@@ -99,6 +99,7 @@ internal class DeclarativeInspectorPortalEntry(
     override fun sync(frame: SystemPortalFrameContext) {
         state.active = inspectorController.active
         if (!state.active) {
+            scene.hookRuntime?.setProfilingEnabled(false)
             state.panelState.hide()
             state.dragSession.end()
             floatingPanel.syncPanelRect(null)
@@ -112,6 +113,7 @@ internal class DeclarativeInspectorPortalEntry(
             applySplitterDrag(inspectorBuild.root, layout, frame.cursorX, frame.cursorY)
         }
         updateInspectedScene(scene, inspectorBuild, frame)
+        scene.hookRuntime?.setProfilingEnabled(true)
         val minimized = inspectorController.panelState == InspectorPanelState.Minimized
         floatingPanel.setBodyContent(if (minimized) null else inspectorBuild.root)
         floatingPanel.configure(
