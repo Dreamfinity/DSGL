@@ -21,6 +21,7 @@ internal fun UiScope.declarativeInspectorShell(
             gap = TAB_GAP.px
         }
     }) {
+        inspectorPickButton(viewState.pickActive) { viewState.pickActive = !viewState.pickActive }
         InspectorTab.entries.forEach { tab ->
             inspectorTabButton(tab, selected = tab == activeTab) { activeTab = tab }
         }
@@ -57,6 +58,25 @@ internal fun UiScope.declarativeInspectorShell(
     }
 }
 
+private fun UiScope.inspectorPickButton(armed: Boolean, onToggle: () -> Unit) {
+    button(PICK_LABEL, {
+        key = "dsgl-inspector-pick"
+        id = "dsgl-inspector-pick"
+        style = {
+            backgroundColor = if (armed) PICK_ARMED_BG else TAB_INACTIVE_BG
+            color = if (armed) TAB_ACTIVE_TEXT else TAB_INACTIVE_TEXT
+            border {
+                width = 1.px
+                color = if (armed) PICK_ARMED_BORDER else TAB_INACTIVE_BORDER
+            }
+            fontSize = TAB_FONT.px
+            padding(TAB_PADDING_H.px, TAB_PADDING_V.px)
+        }
+    }) {
+        onClick { onToggle() }
+    }
+}
+
 private fun UiScope.inspectorTabButton(tab: InspectorTab, selected: Boolean, onSelect: () -> Unit) {
     button(tab.label, {
         key = "dsgl-inspector-tab-${tab.name.lowercase()}"
@@ -88,3 +108,6 @@ private const val TAB_ACTIVE_BORDER: Int = 0xFF5E738C.toInt()
 private const val TAB_INACTIVE_BORDER: Int = 0xFF3F4A57.toInt()
 private const val TAB_ACTIVE_TEXT: Int = 0xFFE6EDF6.toInt()
 private const val TAB_INACTIVE_TEXT: Int = 0xFF9FB0C2.toInt()
+private const val PICK_LABEL: String = "pick"
+private const val PICK_ARMED_BG: Int = 0xFF3D6A8C.toInt()
+private const val PICK_ARMED_BORDER: Int = 0xFF5E9BD6.toInt()

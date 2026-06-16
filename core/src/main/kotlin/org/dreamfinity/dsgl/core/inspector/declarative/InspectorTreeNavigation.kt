@@ -41,3 +41,29 @@ internal fun resolveNodeByPath(root: DOMNode, path: String?): DOMNode? {
     }
     return current
 }
+
+internal fun pathFromNode(root: DOMNode, target: DOMNode): String? {
+    if (root === target) return ""
+    return searchNodePath(root, target, "")
+}
+
+private fun searchNodePath(node: DOMNode, target: DOMNode, prefix: String): String? {
+    node.children.forEachIndexed { index, child ->
+        val childPath = if (prefix.isEmpty()) index.toString() else "$prefix/$index"
+        if (child === target) return childPath
+        searchNodePath(child, target, childPath)?.let { return it }
+    }
+    return null
+}
+
+internal fun ancestorPathsToReveal(path: String): Set<String> {
+    val tokens = path.split('/').filter { it.isNotEmpty() }
+    val result = LinkedHashSet<String>()
+    result.add("")
+    var acc = ""
+    for (index in 0 until tokens.size - 1) {
+        acc = if (acc.isEmpty()) tokens[index] else "$acc/${tokens[index]}"
+        result.add(acc)
+    }
+    return result
+}

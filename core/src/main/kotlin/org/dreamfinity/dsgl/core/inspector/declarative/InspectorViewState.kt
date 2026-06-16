@@ -27,6 +27,14 @@ internal class InspectorViewState {
             }
         }
 
+    var pickActive: Boolean = false
+        set(value) {
+            if (value != field) {
+                field = value
+                onChanged?.invoke()
+            }
+        }
+
     fun toggleExpanded(path: String) {
         if (path in expandedPaths) collapse(path) else expand(path)
     }

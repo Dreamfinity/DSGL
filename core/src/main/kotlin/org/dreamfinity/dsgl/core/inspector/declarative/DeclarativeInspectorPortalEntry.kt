@@ -10,6 +10,7 @@ import org.dreamfinity.dsgl.core.dsl.text
 import org.dreamfinity.dsgl.core.dsl.ui
 import org.dreamfinity.dsgl.core.event.KeyCodes
 import org.dreamfinity.dsgl.core.event.MouseButton
+import org.dreamfinity.dsgl.core.event.collectHoverChain
 import org.dreamfinity.dsgl.core.hooks.DomainHookRenderBuild
 import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.inspector.InspectorPanelState
@@ -69,6 +70,7 @@ internal class DeclarativeInspectorPortalEntry(
     private var pendingScrollToSelection: Boolean = false
     private var lastBodyWidth: Int = -1
     private var lastBodyHeight: Int = -1
+    private var pickConsumedDown: Boolean = false
 
     init {
         floatingPanel.setHeaderContent(headerControlsNode)
@@ -99,6 +101,7 @@ internal class DeclarativeInspectorPortalEntry(
     override fun sync(frame: SystemPortalFrameContext) {
         state.active = inspectorController.active
         if (!state.active) {
+            pickConsumedDown = false
             scene.hookRuntime?.setProfilingEnabled(false)
             state.panelState.hide()
             state.dragSession.end()
@@ -146,6 +149,17 @@ internal class DeclarativeInspectorPortalEntry(
 
     override fun handleMouseDown(mouseX: Int, mouseY: Int, button: MouseButton): Boolean {
         if (!state.active) return false
+        if (button == MouseButton.LEFT && viewState.pickActive) {
+            val overPanel =
+                state.panelState
+                    .currentRectOrNull()
+                    ?.contains(mouseX, mouseY) == true
+            if (!overPanel) {
+                performInspectorPick(scene, viewState, mouseX, mouseY)
+                pickConsumedDown = true
+                return true
+            }
+        }
         if (button == MouseButton.LEFT) {
             val splitter = hitTestSplitter(inspectorBuild.root, mouseX, mouseY)
             if (splitter != null) {
@@ -164,6 +178,10 @@ internal class DeclarativeInspectorPortalEntry(
 
     override fun handleMouseUp(mouseX: Int, mouseY: Int, button: MouseButton): Boolean {
         if (!state.active) return false
+        if (pickConsumedDown && button == MouseButton.LEFT) {
+            pickConsumedDown = false
+            return true
+        }
         if (layout.dragging) {
             layout.endDrag()
             return true
@@ -204,6 +222,22 @@ internal class DeclarativeInspectorPortalEntry(
         pendingScrollToSelection = true
         return true
     }
+}
+
+internal fun performInspectorPick(
+    scene: InspectorScene,
+    viewState: InspectorViewState,
+    mouseX: Int,
+    mouseY: Int,
+): Boolean {
+    val root = scene.root ?: return false
+    val target = collectHoverChain(root, mouseX, mouseY).lastOrNull() ?: return false
+    val path = pathFromNode(root, target) ?: return false
+    viewState.expandedPaths = viewState.expandedPaths + ancestorPathsToReveal(path)
+    viewState.selectedPath = path
+    viewState.selectedComponentPath = target.ownerComponent?.debugPath()
+    viewState.pickActive = false
+    return true
 }
 
 internal fun updateInspectedScene(
