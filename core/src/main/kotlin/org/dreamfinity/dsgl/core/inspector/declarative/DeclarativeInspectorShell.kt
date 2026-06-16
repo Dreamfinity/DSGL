@@ -21,7 +21,11 @@ internal fun UiScope.declarativeInspectorShell(
             gap = TAB_GAP.px
         }
     }) {
-        inspectorPickButton(viewState.pickActive) { viewState.pickActive = !viewState.pickActive }
+        inspectorPickButton(viewState.pickActive) {
+            val next = !viewState.pickActive
+            viewState.pickActive = next
+            if (!next) viewState.hoveredPath = null
+        }
         InspectorTab.entries.forEach { tab ->
             inspectorTabButton(tab, selected = tab == activeTab) { activeTab = tab }
         }
@@ -44,6 +48,7 @@ internal fun UiScope.declarativeInspectorShell(
                     expandedPaths = viewState.expandedPaths,
                     onSelect = { viewState.selectedPath = it },
                     onToggle = { viewState.toggleExpanded(it) },
+                    onHover = { viewState.hoveredPath = it },
                     layout = layout,
                 )
             InspectorTab.Components ->

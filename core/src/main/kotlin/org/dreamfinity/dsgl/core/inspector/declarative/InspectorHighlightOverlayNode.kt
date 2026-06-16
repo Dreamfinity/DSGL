@@ -7,6 +7,12 @@ import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.inspector.InspectorNodeBoxes
 import org.dreamfinity.dsgl.core.render.RenderCommand
 
+/** Selected element box model (full highlight) plus the hovered element (lighter highlight). */
+internal class InspectorHighlightBoxes(
+    val selected: InspectorNodeBoxes?,
+    val hovered: InspectorNodeBoxes?,
+)
+
 /**
  * Full-viewport System-domain node that paints box-model outlines over the application surface.
  * It is a pure paint surface: it tracks the inspected element's live geometry each frame via
@@ -14,11 +20,11 @@ import org.dreamfinity.dsgl.core.render.RenderCommand
  * Coordinates are global, so the node's own bounds only need to cover the viewport (never clipped).
  */
 internal class InspectorHighlightOverlayNode(
-    private val highlightProvider: () -> InspectorNodeBoxes?,
+    private val highlightProvider: () -> InspectorHighlightBoxes?,
     key: Any?,
 ) : DOMNode(key) {
     override val styleType: String = "dsgl-inspector-highlight-overlay"
-    private var currentBoxes: InspectorNodeBoxes? = null
+    private var currentBoxes: InspectorHighlightBoxes? = null
     private var signature: Long = 0L
 
     override fun measure(ctx: UiMeasureContext): Size = Size(0, 0)
@@ -43,7 +49,12 @@ internal class InspectorHighlightOverlayNode(
     override fun volatileRenderCommandsSignature(nowMs: Long): Long = signature
 }
 
-private fun emitHighlight(boxes: InspectorNodeBoxes, out: MutableList<RenderCommand>) {
+private fun emitHighlight(boxes: InspectorHighlightBoxes, out: MutableList<RenderCommand>) {
+    boxes.selected?.let { emitSelected(it, out) }
+    boxes.hovered?.let { emitHovered(it, out) }
+}
+
+private fun emitSelected(boxes: InspectorNodeBoxes, out: MutableList<RenderCommand>) {
     emitFill(out, boxes.margin, MARGIN_FILL)
     emitFill(out, boxes.padding, PADDING_FILL)
     emitFill(out, boxes.content, CONTENT_FILL)
@@ -52,6 +63,11 @@ private fun emitHighlight(boxes: InspectorNodeBoxes, out: MutableList<RenderComm
     emitOutline(out, boxes.padding, PADDING_OUTLINE)
     emitOutline(out, boxes.content, CONTENT_OUTLINE)
     boxes.parentContent?.let { emitOutline(out, it, PARENT_OUTLINE) }
+}
+
+private fun emitHovered(boxes: InspectorNodeBoxes, out: MutableList<RenderCommand>) {
+    emitFill(out, boxes.content, HOVER_FILL)
+    emitOutline(out, boxes.border, HOVER_OUTLINE)
 }
 
 private fun emitFill(out: MutableList<RenderCommand>, rect: Rect, color: Int) {
@@ -69,7 +85,14 @@ private fun emitOutline(out: MutableList<RenderCommand>, rect: Rect, color: Int)
         RenderCommand.DrawRect(rect.x + rect.width - OUTLINE_THICKNESS, rect.y, OUTLINE_THICKNESS, rect.height, color)
 }
 
-private fun highlightSignature(boxes: InspectorNodeBoxes): Long {
+private fun highlightSignature(boxes: InspectorHighlightBoxes): Long {
+    var result = 1L
+    result = SIGNATURE_PRIME * result + (boxes.selected?.let(::boxesSignature) ?: 0L)
+    result = SIGNATURE_PRIME * result + (boxes.hovered?.let(::boxesSignature) ?: 0L)
+    return result
+}
+
+private fun boxesSignature(boxes: InspectorNodeBoxes): Long {
     var result = 1L
     result = SIGNATURE_PRIME * result + rectSignature(boxes.margin)
     result = SIGNATURE_PRIME * result + rectSignature(boxes.border)
@@ -98,3 +121,5 @@ private const val BORDER_OUTLINE: Int = 0xCCFF9800.toInt()
 private const val PADDING_OUTLINE: Int = 0x9926A69A.toInt()
 private const val CONTENT_OUTLINE: Int = 0x994285F4.toInt()
 private const val PARENT_OUTLINE: Int = 0x66FF5252
+private const val HOVER_FILL: Int = 0x3A47A0FF
+private const val HOVER_OUTLINE: Int = 0xCC47A0FF.toInt()

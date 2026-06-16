@@ -38,10 +38,19 @@ class InspectorHighlightOverlayTests {
     }
 
     @Test
-    fun `overlay paints nothing when no node is selected`() {
+    fun `overlay paints nothing when no node is selected or hovered`() {
         val entry = activeOverlay(InspectorViewState(), appRootWithChild())
 
         assertTrue(paintOverlay(entry).isEmpty())
+    }
+
+    @Test
+    fun `overlay paints a hover highlight for the hovered node`() {
+        val entry = activeOverlay(InspectorViewState().apply { hoveredPath = "0" }, appRootWithChild())
+
+        val commands = paintOverlay(entry)
+        assertTrue(commands.isNotEmpty())
+        assertTrue(commands.all { it is RenderCommand.DrawRect })
     }
 
     @Test

@@ -23,9 +23,10 @@ internal fun UiScope.inspectorElementsPanel(
     expandedPaths: Set<String>,
     onSelect: (String) -> Unit,
     onToggle: (String) -> Unit,
+    onHover: (String?) -> Unit,
     layout: InspectorLayoutState,
 ) {
-    val rowContext = TreeRowContext(selectedPath, expandedPaths, onSelect, onToggle)
+    val rowContext = TreeRowContext(selectedPath, expandedPaths, onSelect, onToggle, onHover)
     val selectedNode = scene.root?.let { resolveNodeByPath(it, selectedPath) }
     div({
         key = "dsgl-inspector-elements"
@@ -188,6 +189,8 @@ private fun UiScope.inspectorTreeRow(
         div({
             key = "lbl:$path"
             onMouseClick = { context.onSelect(path) }
+            onMouseEnter = { context.onHover(path) }
+            onMouseLeave = { context.onHover(null) }
             style = {
                 display = Display.Flex
                 flexDirection = FlexDirection.Row
@@ -382,6 +385,7 @@ private class TreeRowContext(
     val expandedPaths: Set<String>,
     val onSelect: (String) -> Unit,
     val onToggle: (String) -> Unit,
+    val onHover: (String?) -> Unit,
 )
 
 private class BoxSides(

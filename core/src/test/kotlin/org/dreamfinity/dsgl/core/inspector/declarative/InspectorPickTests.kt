@@ -95,6 +95,15 @@ class InspectorPickTests {
     }
 
     @Test
+    fun `hoveredPathAt resolves the deepest app node under the cursor and null outside`() {
+        val (root, _, _) = nestedTree()
+        val scene = InspectorScene().apply { this.root = root }
+
+        assertEquals("0/0", hoveredPathAt(scene, 70, 70))
+        assertNull(hoveredPathAt(scene, 1000, 1000))
+    }
+
+    @Test
     fun `the pick button toggles pick mode`() {
         val viewState = InspectorViewState()
         val build = buildShell(viewState)
@@ -128,6 +137,18 @@ class InspectorPickTests {
         entry.state.active = true
 
         assertFalse(entry.handleMouseUp(5, 5, MouseButton.LEFT))
+    }
+
+    @Test
+    fun `closing the inspector clears pick and hover state`() {
+        val entry = DeclarativeInspectorPortalEntry(InspectorController())
+        entry.viewState.pickActive = true
+        entry.viewState.hoveredPath = "0"
+
+        entry.sync(emptyFrame())
+
+        assertFalse(entry.viewState.pickActive)
+        assertNull(entry.viewState.hoveredPath)
     }
 
     private fun emptyFrame(): SystemPortalFrameContext =

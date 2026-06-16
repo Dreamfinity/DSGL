@@ -102,6 +102,8 @@ internal class DeclarativeInspectorPortalEntry(
         state.active = inspectorController.active
         if (!state.active) {
             pickConsumedDown = false
+            viewState.pickActive = false
+            viewState.hoveredPath = null
             scene.hookRuntime?.setProfilingEnabled(false)
             state.panelState.hide()
             state.dragSession.end()
@@ -173,6 +175,15 @@ internal class DeclarativeInspectorPortalEntry(
     override fun handleMouseMove(mouseX: Int, mouseY: Int): Boolean {
         if (!state.active) return false
         if (layout.dragging) return true
+        if (viewState.pickActive) {
+            val overPanel =
+                state.panelState
+                    .currentRectOrNull()
+                    ?.contains(mouseX, mouseY) == true
+            if (!overPanel) {
+                viewState.hoveredPath = hoveredPathAt(scene, mouseX, mouseY)
+            }
+        }
         return floatingPanel.handleMouseMove(mouseX, mouseY, viewportWidth, viewportHeight) { }
     }
 
@@ -236,8 +247,15 @@ internal fun performInspectorPick(
     viewState.expandedPaths = viewState.expandedPaths + ancestorPathsToReveal(path)
     viewState.selectedPath = path
     viewState.selectedComponentPath = target.ownerComponent?.debugPath()
+    viewState.hoveredPath = null
     viewState.pickActive = false
     return true
+}
+
+internal fun hoveredPathAt(scene: InspectorScene, mouseX: Int, mouseY: Int): String? {
+    val root = scene.root ?: return null
+    val target = collectHoverChain(root, mouseX, mouseY).lastOrNull() ?: return null
+    return pathFromNode(root, target)
 }
 
 internal fun updateInspectedScene(

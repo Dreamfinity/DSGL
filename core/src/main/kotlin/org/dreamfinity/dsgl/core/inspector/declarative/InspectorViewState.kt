@@ -35,6 +35,8 @@ internal class InspectorViewState {
             }
         }
 
+    var hoveredPath: String? = null
+
     fun toggleExpanded(path: String) {
         if (path in expandedPaths) collapse(path) else expand(path)
     }

@@ -30,7 +30,7 @@ internal class InspectorHighlightOverlayEntry(
     private var inspectedRoot: DOMNode? = null
     override val node: DOMNode =
         InspectorHighlightOverlayNode(
-            highlightProvider = { resolveSelectedBoxes() },
+            highlightProvider = { resolveHighlight() },
             key = "dsgl-inspector-highlight-overlay",
         )
 
@@ -39,11 +39,16 @@ internal class InspectorHighlightOverlayEntry(
         state.active = inspectorController.active
     }
 
-    private fun resolveSelectedBoxes(): InspectorNodeBoxes? {
+    private fun resolveHighlight(): InspectorHighlightBoxes? {
         val root = inspectedRoot ?: return null
-        val selected = resolveNodeByPath(root, viewState.selectedPath) ?: return null
-        return InspectorGeometrySupport.computeHighlightBoxes(selected)
+        val selected = boxesForPath(root, viewState.selectedPath)
+        val hovered = boxesForPath(root, viewState.hoveredPath)
+        if (selected == null && hovered == null) return null
+        return InspectorHighlightBoxes(selected, hovered)
     }
+
+    private fun boxesForPath(root: DOMNode, path: String?): InspectorNodeBoxes? =
+        resolveNodeByPath(root, path)?.let { InspectorGeometrySupport.computeHighlightBoxes(it) }
 
     private companion object {
         private const val OVERLAY_ORDER: Int = 50
