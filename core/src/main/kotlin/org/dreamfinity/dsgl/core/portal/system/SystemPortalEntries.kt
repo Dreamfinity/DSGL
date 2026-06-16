@@ -20,6 +20,7 @@ import java.util.IdentityHashMap
 
 enum class SystemPortalEntryId {
     Inspector,
+    InspectorHighlight,
     ColorPickerPopup,
     ColorPickerTransient,
     TransientSession,

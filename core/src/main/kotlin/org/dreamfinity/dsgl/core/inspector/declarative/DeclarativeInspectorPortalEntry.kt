@@ -45,7 +45,7 @@ internal class DeclarativeInspectorPortalEntry(
             dragSession = state.dragSession,
         )
     private val scene: InspectorScene = InspectorScene()
-    private val viewState: InspectorViewState = InspectorViewState()
+    val viewState: InspectorViewState = InspectorViewState()
     private val layout: InspectorLayoutState = InspectorLayoutState()
     private val inspectorBuild: DomainHookRenderBuild =
         DomainHookRenderBuild(

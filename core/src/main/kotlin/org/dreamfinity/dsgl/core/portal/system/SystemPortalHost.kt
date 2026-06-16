@@ -17,6 +17,7 @@ import org.dreamfinity.dsgl.core.hooks.HookOwner
 import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.inspector.InspectorPanelState
 import org.dreamfinity.dsgl.core.inspector.declarative.DeclarativeInspectorPortalEntry
+import org.dreamfinity.dsgl.core.inspector.declarative.InspectorHighlightOverlayEntry
 import org.dreamfinity.dsgl.core.inspector.inspectorFloatingPanelStyle
 import org.dreamfinity.dsgl.core.inspector.internal.SystemInspectorPortalNode
 import org.dreamfinity.dsgl.core.portal.DomainPortalServices
@@ -45,17 +46,17 @@ class SystemPortalHost(
     private val inspectorDeclarative: Boolean =
         java.lang.Boolean
             .getBoolean("dsgl.inspector.declarative")
+    private val declarativeInspectorEntry: DeclarativeInspectorPortalEntry? =
+        if (inspectorDeclarative) DeclarativeInspectorPortalEntry(inspectorController) else null
     private val inspectorEntry: SystemPortalEntry =
-        if (inspectorDeclarative) {
-            DeclarativeInspectorPortalEntry(inspectorController)
-        } else {
-            InspectorPortalEntry(inspectorController)
-        }
+        declarativeInspectorEntry ?: InspectorPortalEntry(inspectorController)
+    private val inspectorHighlightOverlayEntry: SystemPortalEntry? =
+        declarativeInspectorEntry?.let { InspectorHighlightOverlayEntry(inspectorController, it.viewState) }
     private val colorPickerEntry: ColorPickerPortalEntry = ColorPickerPortalEntry()
     private val colorPickerTransientEntry: SystemPortalEntry = ColorPickerTransientPortalEntry(colorPickerEntry)
     private val entryRegistry: SystemPortalEntryRegistry =
         SystemPortalEntryRegistry(
-            listOf(inspectorEntry, colorPickerEntry, colorPickerTransientEntry),
+            listOfNotNull(inspectorHighlightOverlayEntry, inspectorEntry, colorPickerEntry, colorPickerTransientEntry),
         )
     private val portalHost: PortalHost =
         PortalHost(ScreenDomainSurfaces.SystemPortal)
