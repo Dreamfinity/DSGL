@@ -15,6 +15,9 @@ available:
 
 Use for static text or rebuild-time dynamic text.
 
+`text` honors `background-color` (inline or DSS): the fill covers the element box (content + padding + border),
+the same box-model rect used by containers and inputs.
+
 Builder shape:
 
 ```kotlin { .kotlin .copy .select }

@@ -317,8 +317,13 @@ abstract class DOMNode(
     private var appliedComputedStyle: ComputedStyle? = null
     private var marginStyleValue: LengthInsets = LengthInsets.fromInsets(margin)
     private var paddingStyleValue: LengthInsets = LengthInsets.fromInsets(padding)
-    private var borderWidthStyleValue: CssLength =
-        CssLength.px(maxOf(border.top, border.right, border.bottom, border.left))
+    private var borderWidthStyleValue: LengthInsets =
+        LengthInsets(
+            top = CssLength.px(border.top),
+            right = CssLength.px(border.right),
+            bottom = CssLength.px(border.bottom),
+            left = CssLength.px(border.left),
+        )
     private var borderRadiusStyleValue: CssLength = CssLength.px(borderRadius)
     private var widthStyleValue: CssLength? = null
     private var heightStyleValue: CssLength? = null
@@ -557,12 +562,15 @@ abstract class DOMNode(
         val context = lengthResolveContext(parentContentWidth, parentContentHeight)
         margin = marginStyleValue.resolveToInsets(context)
         padding = paddingStyleValue.resolveToInsets(context)
-        val borderWidthPx =
-            borderWidthStyleValue
-                .resolvePx(context, LengthPercentBase.ContainerWidth)
-                .roundToInt()
-                .coerceAtLeast(0)
-        border = Border.all(borderWidthPx, borderColorStyleValue)
+        val borderWidthPx = borderWidthStyleValue.resolveToInsets(context)
+        border =
+            Border(
+                top = borderWidthPx.top.coerceAtLeast(0),
+                right = borderWidthPx.right.coerceAtLeast(0),
+                bottom = borderWidthPx.bottom.coerceAtLeast(0),
+                left = borderWidthPx.left.coerceAtLeast(0),
+                color = borderColorStyleValue,
+            )
         borderRadius =
             borderRadiusStyleValue
                 .resolvePx(context, LengthPercentBase.ContainerWidth)
@@ -1597,7 +1605,13 @@ abstract class DOMNode(
                 backgroundColor = defaultBackgroundColor(),
                 backgroundImage = defaultBackgroundImage(),
                 borderColor = border.color,
-                borderWidth = CssLength.px(maxOf(border.top, border.right, border.bottom, border.left)),
+                borderWidth =
+                    LengthInsets(
+                        top = CssLength.px(border.top),
+                        right = CssLength.px(border.right),
+                        bottom = CssLength.px(border.bottom),
+                        left = CssLength.px(border.left),
+                    ),
                 borderRadius = CssLength.px(borderRadius),
                 foregroundColor = defaultForegroundColor(),
                 fontId = defaultFontId(),

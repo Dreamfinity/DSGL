@@ -163,7 +163,7 @@ style = {
 | `background-color` | hex color                      |                                                   |
 | `background-image` | string path                    | Rendered as one stretched image to element bounds |
 | `border-color`     | hex color                      |                                                   |
-| `border-width`     | CSS length                     | Non-negative                                      |
+| `border-width`     | 1-4 CSS lengths                | Non-negative; per-side like `margin`/`padding`    |
 | `border-radius`    | CSS length                     | Parsed/applied, but see partial section           |
 | `color`            | hex color                      | Inherited                                         |
 | `transform`        | `none` or function list        | Functions: `translate`, `scale`, `rotate`         |
@@ -181,6 +181,18 @@ Example:
   transform-origin: 50% 50%;
   opacity: 0.92;
 }
+```
+
+`background-color` applies to `text` as well as containers and inputs; the fill covers the element box (including
+padding), e.g. a highlighted label:
+
+```kotlin { .kotlin .copy .select }
+text("Highlighted", {
+    style = {
+        backgroundColor = 0xFF3A2E22.toInt()
+        padding(2.px, 4.px)
+    }
+})
 ```
 
 Inline DSL supports both property and function forms for complex values:
@@ -271,7 +283,7 @@ These are not part of current DSGL style contract:
 - CSS functions like `calc()`, `min()`, `max()`, `clamp()`
 - non-hex color syntaxes (`rgb()`, `rgba()`, named colors)
 - advanced grid syntax (`fr`, `minmax`, template strings)
-- CSS shorthands beyond the implemented ones (`margin`, `padding`, `overflow`)
+- CSS shorthands beyond the implemented ones (`margin`, `padding`, `border-width`, `overflow`)
 - selector features like attribute selectors, pseudo-elements, media queries
 - variable declarations outside `:root`
 

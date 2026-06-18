@@ -3,6 +3,7 @@ package org.dreamfinity.dsgl.core.inspector.declarative
 import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.dom.applyParent
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
+import org.dreamfinity.dsgl.core.dom.elements.NumberInputNode
 import org.dreamfinity.dsgl.core.dom.elements.TextNode
 import org.dreamfinity.dsgl.core.dom.layout.Border
 import org.dreamfinity.dsgl.core.dom.layout.Insets
@@ -69,10 +70,10 @@ class InspectorElementsPanelTests {
         build.rebuildIfDirty()
         build.tree.render(ctx, VIEWPORT, VIEWPORT)
 
-        assertEquals("1", findText(build.root, "margin-top").text)
-        assertEquals("4", findText(build.root, "margin-left").text)
-        assertEquals("5", findText(build.root, "padding-top").text)
-        assertEquals("2", findText(build.root, "border-right").text)
+        assertEquals(1L, (findNode(build.root, "margin-top") as NumberInputNode).value)
+        assertEquals(4L, (findNode(build.root, "margin-left") as NumberInputNode).value)
+        assertEquals(5L, (findNode(build.root, "padding-top") as NumberInputNode).value)
+        assertEquals(2L, (findNode(build.root, "border-right") as NumberInputNode).value)
         assertEquals("82 x 34", findText(build.root, "content-size").text)
     }
 

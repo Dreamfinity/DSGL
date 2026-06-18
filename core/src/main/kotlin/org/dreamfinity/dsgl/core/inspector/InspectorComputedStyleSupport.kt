@@ -10,7 +10,7 @@ internal object InspectorComputedStyleSupport {
             StyleProperty.BACKGROUND_COLOR -> style.backgroundColor?.let(::colorLabel) ?: "none"
             StyleProperty.BACKGROUND_IMAGE -> style.backgroundImage ?: "none"
             StyleProperty.BORDER_COLOR -> colorLabel(style.borderColor)
-            StyleProperty.BORDER_WIDTH -> style.borderWidth.toCssLiteral()
+            StyleProperty.BORDER_WIDTH -> spacingLiteral(style.borderWidth)
             StyleProperty.BORDER_RADIUS -> style.borderRadius.toCssLiteral()
             StyleProperty.FOREGROUND_COLOR -> colorLabel(style.foregroundColor)
             StyleProperty.FONT_ID -> style.fontId ?: "minecraft"

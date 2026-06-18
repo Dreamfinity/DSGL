@@ -388,9 +388,12 @@ fun validateLiteralForProperty(
         StyleProperty.FONT_ID -> parseStringLiteral(literal)
 
         StyleProperty.BORDER_WIDTH ->
-            validateLengthLiteral(
-                literal = literal,
+            parseSpacingLengthShorthand(
+                raw = literal,
                 allowNegative = false,
+                allowUnitlessZero = true,
+                warningReporter = warningReporter,
+                warningKey = deprecatedLengthWarningKey,
             )
         StyleProperty.BORDER_RADIUS ->
             validateLengthLiteral(

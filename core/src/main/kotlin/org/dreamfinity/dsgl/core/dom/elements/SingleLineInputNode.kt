@@ -534,6 +534,7 @@ open class SingleLineInputNode(
     override fun applyBackgroundColor(value: Int?) {
         if (value != null) {
             backgroundColor = value
+            focusedBackgroundColor = value
         }
     }
 

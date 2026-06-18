@@ -11,6 +11,7 @@ import org.dreamfinity.dsgl.core.dsl.ui
 import org.dreamfinity.dsgl.core.event.KeyCodes
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.event.collectHoverChain
+import org.dreamfinity.dsgl.core.font.FontRegistry
 import org.dreamfinity.dsgl.core.hooks.DomainHookRenderBuild
 import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.inspector.InspectorPanelState
@@ -57,6 +58,7 @@ internal class DeclarativeInspectorPortalEntry(
                         flexDirection = FlexDirection.Column
                         gap = SHELL_GAP.px
                         padding = SHELL_PADDING.px
+                        fontId = FontRegistry.FONT_JB_MONO
                     }
                 }
             },
@@ -336,6 +338,7 @@ private fun buildInspectorHeaderControls(controller: InspectorController): DOMNo
                 gap = HEADER_GAP.px
                 padding = 8.px
                 width = 100.percent
+                fontId = FontRegistry.FONT_JB_MONO
             }
         }) {
             text(INSPECTOR_TITLE, {

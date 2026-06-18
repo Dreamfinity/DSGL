@@ -27,6 +27,8 @@ class TextNode(
     var text: String = textSource.resolve()
         private set
 
+    var backgroundColor: Int? = null
+
     internal override fun measureForLayout(ctx: UiMeasureContext, availableOuterWidth: Int?): Size =
         measureWithConstraint(ctx, availableOuterWidth)
 
@@ -94,6 +96,9 @@ class TextNode(
                 spans = parsed.spans,
                 ctx = ctx,
             )
+        backgroundColor?.let {
+            out.add(RenderCommand.DrawRect(bounds.x, bounds.y, bounds.width, bounds.height, it))
+        }
         addBorderCommands(out)
         val wrapWidth = if (textWrap == TextWrap.Wrap) contentWidth() else null
         val layout =
@@ -138,6 +143,10 @@ class TextNode(
 
     override fun applyForegroundColor(value: Int) {
         color = value
+    }
+
+    override fun applyBackgroundColor(value: Int?) {
+        backgroundColor = value
     }
 
     fun setText(value: String) {

@@ -134,7 +134,7 @@ object StylePropertyRegistry {
                 StyleEditorValueType.ColorHex,
                 enumOptions = colorPalette(),
             ),
-            StylePropertyDescriptor(StyleProperty.BORDER_WIDTH, StyleEditorValueType.LengthPx, numericStep = 1f),
+            StylePropertyDescriptor(StyleProperty.BORDER_WIDTH, StyleEditorValueType.SpacingLengthPx, numericStep = 1f),
             StylePropertyDescriptor(StyleProperty.BORDER_RADIUS, StyleEditorValueType.LengthPx, numericStep = 1f),
             StylePropertyDescriptor(
                 StyleProperty.FOREGROUND_COLOR,

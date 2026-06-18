@@ -18,6 +18,8 @@ data class CssLength(
     val value: Float,
     val unit: CssUnit,
 ) {
+    operator fun unaryMinus(): CssLength = CssLength(-value, unit)
+
     override fun toString(): String = toCssLiteral()
 
     companion object {

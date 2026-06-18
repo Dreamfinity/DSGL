@@ -1,21 +1,11 @@
 package org.dreamfinity.dsgl.core.inspector.declarative
 
 import org.dreamfinity.dsgl.core.dom.DOMNode
-import org.dreamfinity.dsgl.core.dom.layout.Rect
-import org.dreamfinity.dsgl.core.dsl.UiScope
-import org.dreamfinity.dsgl.core.dsl.button
-import org.dreamfinity.dsgl.core.dsl.div
-import org.dreamfinity.dsgl.core.dsl.text
-import org.dreamfinity.dsgl.core.inspector.InspectorGeometrySupport
-import org.dreamfinity.dsgl.core.inspector.InspectorNodeBoxes
-import org.dreamfinity.dsgl.core.inspector.InspectorPresentationSupport
-import org.dreamfinity.dsgl.core.style.AlignItems
-import org.dreamfinity.dsgl.core.style.Display
-import org.dreamfinity.dsgl.core.style.FlexDirection
-import org.dreamfinity.dsgl.core.style.JustifyContent
-import org.dreamfinity.dsgl.core.style.Overflow
-import org.dreamfinity.dsgl.core.style.PositionMode
-import org.dreamfinity.dsgl.core.style.TextWrap
+import org.dreamfinity.dsgl.core.dom.elements.*
+import org.dreamfinity.dsgl.core.dom.layout.*
+import org.dreamfinity.dsgl.core.dsl.*
+import org.dreamfinity.dsgl.core.inspector.*
+import org.dreamfinity.dsgl.core.style.*
 
 internal fun UiScope.inspectorElementsPanel(
     scene: InspectorScene,
@@ -74,6 +64,7 @@ internal fun UiScope.inspectorElementsPanel(
                     style = {
                         display = Display.Flex
                         flexDirection = FlexDirection.Column
+                        alignItems = AlignItems.Start
                         flexGrow = layout.detailsBoxRatio
                         flexShrink = 1f
                         flexBasis = 0.px
@@ -227,7 +218,7 @@ private fun UiScope.boxModelSection(node: DOMNode?) {
             text(InspectorPresentationSupport.nodeLabel(node), {
                 key = "dsgl-inspector-boxmodel-label"
                 style = {
-                    color = LABEL_COLOR
+                    color = 0xFFFFFFFF.toInt()
                     fontSize = ROW_FONT.px
                     textWrap = TextWrap.NoWrap
                 }
@@ -252,18 +243,22 @@ private fun UiScope.boxModelDiagram(boxes: InspectorNodeBoxes, node: DOMNode) {
         sides = BoxSides(node.margin.top, node.margin.right, node.margin.bottom, node.margin.left),
         background = MARGIN_BG,
         keyPrefix = "margin",
+        edit = BoxModelEdit(node, StyleProperty.MARGIN, MARGIN_BG),
+        rootMinWidth = BOX_MODEL_MIN_WIDTH,
     ) {
         boxLayer(
             name = "border",
             sides = BoxSides(node.border.top, node.border.right, node.border.bottom, node.border.left),
-            background = BORDER_BG,
+            background = TRANSPARENT,
             keyPrefix = "border",
+            edit = BoxModelEdit(node, StyleProperty.BORDER_WIDTH, TRANSPARENT),
         ) {
             boxLayer(
                 name = "padding",
                 sides = BoxSides(node.padding.top, node.padding.right, node.padding.bottom, node.padding.left),
                 background = PADDING_BG,
                 keyPrefix = "padding",
+                edit = BoxModelEdit(node, StyleProperty.PADDING, PADDING_BG),
             ) {
                 contentBox(boxes.content)
             }
@@ -276,6 +271,8 @@ private fun UiScope.boxLayer(
     sides: BoxSides,
     background: Int,
     keyPrefix: String,
+    edit: BoxModelEdit,
+    rootMinWidth: Int? = null,
     inner: UiScope.() -> Unit,
 ) {
     div({
@@ -283,32 +280,41 @@ private fun UiScope.boxLayer(
         style = {
             display = Display.Flex
             flexDirection = FlexDirection.Column
+            flexShrink = 0f
             backgroundColor = background
             padding(LAYER_PAD.px)
             gap = LAYER_GAP.px
+            position = PositionMode.Relative
+            if (rootMinWidth != null) {
+                minWidth = rootMinWidth.px
+            }
+            border {
+                width = BORDER_LINE_WIDTH.px
+                color = BORDER_LINE_COLOR
+            }
         }
     }) {
+        text(name, {
+            key = "$keyPrefix-name"
+            style = {
+                position = PositionMode.Absolute
+                left = LABEL_INSET.px
+                top = LABEL_INSET.px
+                color = LABEL_COLOR
+                backgroundColor = background
+                fontSize = BOX_LABEL_FONT.px
+                textWrap = TextWrap.NoWrap
+            }
+        })
         div({
             key = "$keyPrefix-top-row"
             style = {
                 display = Display.Flex
                 flexDirection = FlexDirection.Row
                 justifyContent = JustifyContent.Center
-                position = PositionMode.Relative
             }
         }) {
-            text(name, {
-                key = "$keyPrefix-name"
-                style = {
-                    position = PositionMode.Absolute
-                    left = 0.px
-                    top = 0.px
-                    color = LABEL_COLOR
-                    fontSize = BOX_LABEL_FONT.px
-                    textWrap = TextWrap.NoWrap
-                }
-            })
-            sideNumber("$keyPrefix-top", sides.top)
+            sideSlot("$keyPrefix-top", sides.top, edit, BoxSide.Top)
         }
         div({
             key = "$keyPrefix-mid"
@@ -320,9 +326,9 @@ private fun UiScope.boxLayer(
                 gap = LAYER_GAP.px
             }
         }) {
-            sideNumber("$keyPrefix-left", sides.left)
+            sideSlot("$keyPrefix-left", sides.left, edit, BoxSide.Left)
             inner()
-            sideNumber("$keyPrefix-right", sides.right)
+            sideSlot("$keyPrefix-right", sides.right, edit, BoxSide.Right)
         }
         div({
             key = "$keyPrefix-bottom-row"
@@ -332,7 +338,7 @@ private fun UiScope.boxLayer(
                 justifyContent = JustifyContent.Center
             }
         }) {
-            sideNumber("$keyPrefix-bottom", sides.bottom)
+            sideSlot("$keyPrefix-bottom", sides.bottom, edit, BoxSide.Bottom)
         }
     }
 }
@@ -342,11 +348,16 @@ private fun UiScope.contentBox(content: Rect) {
         key = "content-box"
         style = {
             display = Display.Flex
+            flexShrink = 0f
             alignItems = AlignItems.Center
             justifyContent = JustifyContent.Center
             backgroundColor = CONTENT_BG
             padding(CONTENT_PAD.px)
             minWidth = CONTENT_MIN_WIDTH.px
+            border {
+                width = BORDER_LINE_WIDTH.px
+                color = BORDER_LINE_COLOR
+            }
         }
     }) {
         text("${content.width} x ${content.height}", {
@@ -354,19 +365,65 @@ private fun UiScope.contentBox(content: Rect) {
             style = {
                 color = NUMBER_COLOR
                 fontSize = NUMBER_FONT.px
+                textWrap = TextWrap.NoWrap
             }
         })
     }
 }
 
-private fun UiScope.sideNumber(nodeKey: String, value: Int) {
-    text(value.toString(), {
-        key = nodeKey
+private fun UiScope.sideSlot(
+    nodeKey: String,
+    value: Int,
+    edit: BoxModelEdit,
+    side: BoxSide,
+) {
+    div({
+        key = "$nodeKey-slot"
         style = {
-            color = NUMBER_COLOR
-            fontSize = NUMBER_FONT.px
+            display = Display.Flex
+            flexDirection = FlexDirection.Row
+            justifyContent = JustifyContent.Center
+            alignItems = AlignItems.Center
+            minWidth = SIDE_SLOT_WIDTH.px
+            flexShrink = 0f
         }
-    })
+    }) {
+        editableSide(nodeKey, value, edit.background) { newValue -> applyBoxOverride(edit, side, newValue) }
+    }
+}
+
+private fun UiScope.editableSide(
+    nodeKey: String,
+    value: Int,
+    background: Int,
+    onApply: (Int) -> Unit,
+) {
+    val input =
+        input(InputType.Number(value = value.toLong()), {
+            key = nodeKey
+            onInput = { event -> (event.parsedValue as? Long)?.let { onApply(it.toInt()) } }
+            style = {
+                backgroundColor = background
+                color = NUMBER_COLOR
+                fontSize = NUMBER_FONT.px
+            }
+        })
+    (input as? SingleLineInputNode)?.minContentWidth = SIDE_INPUT_MIN_WIDTH
+}
+
+private fun applyBoxOverride(edit: BoxModelEdit, side: BoxSide, valuePx: Int) {
+    val node = edit.node
+    val insets =
+        when (edit.property) {
+            StyleProperty.PADDING -> node.padding
+            StyleProperty.BORDER_WIDTH ->
+                Insets(node.border.top, node.border.right, node.border.bottom, node.border.left)
+
+            else -> node.margin
+        }
+    // Only margin allows negative values; padding and border-width are clamped to >= 0.
+    val safeValue = if (edit.property == StyleProperty.MARGIN) valuePx else valuePx.coerceAtLeast(0)
+    StyleEngine.setInspectorOverrideLiteral(node, edit.property, spacingShorthandWith(insets, side, safeValue))
 }
 
 private fun UiScope.hintText(nodeKey: String, message: String) {
@@ -395,6 +452,12 @@ private class BoxSides(
     val left: Int,
 )
 
+private class BoxModelEdit(
+    val node: DOMNode,
+    val property: StyleProperty,
+    val background: Int,
+)
+
 private const val COLLAPSED_GLYPH: String = "+"
 private const val EXPANDED_GLYPH: String = "-"
 private const val SECTION_GAP: Int = 8
@@ -408,22 +471,28 @@ private const val TWISTY_PX: Int = 18
 private const val EXPANDER_PAD_H: Int = 6
 private const val EXPANDER_PAD_V: Int = 2
 private const val SPLITTER_THICKNESS: Int = 2
-private const val LAYER_PAD: Int = 8
+private const val LAYER_PAD: Int = 6
 private const val LAYER_GAP: Int = 4
-private const val BOX_LABEL_FONT: Int = 24
-private const val NUMBER_FONT: Int = 24
+private const val LABEL_INSET: Int = 2
+private const val BORDER_LINE_WIDTH: Int = 1
+private const val BORDER_LINE_COLOR: Int = 0xff000000.toInt()
+private const val BOX_LABEL_FONT: Int = 13
+private const val NUMBER_FONT: Int = 18
+private const val SIDE_SLOT_WIDTH: Int = 44
+private const val SIDE_INPUT_MIN_WIDTH: Int = 16
 private const val CONTENT_PAD: Int = 8
-private const val CONTENT_MIN_WIDTH: Int = 80
+private const val CONTENT_MIN_WIDTH: Int = 96
+private const val BOX_MODEL_MIN_WIDTH: Int = 280
 private const val SPLITTER_BG: Int = 0xFF3F4A57.toInt()
 private const val ROW_BG: Int = 0x00000000
 private const val EXPANDER_BG: Int = 0x33405A74
 private const val SELECTED_BG: Int = 0xFF2E4A66.toInt()
 private const val ROW_TEXT_COLOR: Int = 0xFFC2CEDB.toInt()
 private const val SELECTED_TEXT_COLOR: Int = 0xFFFFFFFF.toInt()
-private const val LABEL_COLOR: Int = 0xFFC8D2DE.toInt()
-private const val HINT_COLOR: Int = 0xFF8A98A8.toInt()
-private const val NUMBER_COLOR: Int = 0xFFE6EDF6.toInt()
-private const val MARGIN_BG: Int = 0xFF3A2E22.toInt()
-private const val BORDER_BG: Int = 0xFF3A3622.toInt()
-private const val PADDING_BG: Int = 0xFF223A2A.toInt()
-private const val CONTENT_BG: Int = 0xFF22303F.toInt()
+private const val LABEL_COLOR: Int = 0xFF0C0C0D.toInt()
+private const val HINT_COLOR: Int = 0xFF0C0C0D.toInt()
+private const val NUMBER_COLOR: Int = 0xFF0C0C0D.toInt()
+private const val TRANSPARENT: Int = 0xFFB6A573.toInt()
+private const val MARGIN_BG: Int = 0xFFB08354.toInt()
+private const val PADDING_BG: Int = 0xFF637E57.toInt()
+private const val CONTENT_BG: Int = 0xFF577D9F.toInt()

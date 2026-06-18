@@ -1100,7 +1100,11 @@ object StyleEngine {
             StyleProperty.BORDER_COLOR -> current.copy(borderColor = parseColor(literal))
             StyleProperty.BORDER_WIDTH ->
                 current.copy(
-                    borderWidth = parseLengthLiteral(literal, allowNegative = false),
+                    borderWidth =
+                        parseSpacingLengthShorthand(
+                            raw = literal,
+                            allowNegative = false,
+                        ),
                 )
             StyleProperty.BORDER_RADIUS ->
                 current.copy(
