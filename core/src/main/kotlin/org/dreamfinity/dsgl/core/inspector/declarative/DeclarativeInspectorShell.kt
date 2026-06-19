@@ -14,7 +14,7 @@ internal fun UiScope.declarativeInspectorShell(
 ) {
     var activeTab by useState(InspectorTab.Elements)
     div({
-        key = "dsgl-inspector-tabbar"
+        key = INSPECTOR_TAB_BAR_KEY
         style = {
             display = Display.Flex
             flexDirection = FlexDirection.Row
@@ -68,6 +68,7 @@ private fun UiScope.inspectorPickButton(armed: Boolean, onToggle: () -> Unit) {
         key = "dsgl-inspector-pick"
         id = "dsgl-inspector-pick"
         style = {
+            flexShrink = 0f
             backgroundColor = if (armed) PICK_ARMED_BG else TAB_INACTIVE_BG
             color = if (armed) TAB_ACTIVE_TEXT else TAB_INACTIVE_TEXT
             border {
@@ -87,9 +88,9 @@ private fun UiScope.inspectorTabButton(tab: InspectorTab, selected: Boolean, onS
         key = "dsgl-inspector-tab-${tab.name.lowercase()}"
         id = "dsgl-inspector-tab-${tab.name.lowercase()}"
         style = {
+            flexShrink = 0f
             backgroundColor = if (selected) TAB_ACTIVE_BG else TAB_INACTIVE_BG
             color = if (selected) TAB_ACTIVE_TEXT else TAB_INACTIVE_TEXT
-            color
             border {
                 width = 1.px
                 color = if (selected) TAB_ACTIVE_BORDER else TAB_INACTIVE_BORDER
@@ -102,6 +103,7 @@ private fun UiScope.inspectorTabButton(tab: InspectorTab, selected: Boolean, onS
     }
 }
 
+internal const val INSPECTOR_TAB_BAR_KEY: String = "dsgl-inspector-tabbar"
 private const val TAB_GAP: Int = 4
 private const val TAB_FONT: Int = 24
 private const val TAB_PADDING_H: Int = 8

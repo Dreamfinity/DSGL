@@ -58,6 +58,7 @@ private fun UiScope.styleRow(entry: StyleRowEntry) {
             alignItems = AlignItems.Center
             justifyContent = JustifyContent.SpaceBetween
             gap = STYLE_ROW_INNER_GAP.px
+            minWidth = STYLE_ROW_MIN_WIDTH.px
         }
     }) {
         text("${entry.key}: ${entry.value}", {
@@ -113,6 +114,7 @@ private fun kindColor(kind: StyleSourceKind): Int =
 
 private const val STYLE_ROW_GAP: Int = 2
 private const val STYLE_ROW_INNER_GAP: Int = 8
+private const val STYLE_ROW_MIN_WIDTH: Int = 220
 private const val STYLE_HEADER_FONT: Int = 24
 private const val STYLE_FONT: Int = 24
 private const val STYLE_TAG_FONT: Int = 24

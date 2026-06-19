@@ -127,7 +127,12 @@ internal class DeclarativeInspectorPortalEntry(
             title = INSPECTOR_TITLE,
             draggable = true,
             resizable = !minimized,
-            minWidth = INSPECTOR_MIN_WIDTH,
+            minWidth =
+                if (minimized) {
+                    INSPECTOR_MIN_WIDTH
+                } else {
+                    inspectorPanelMinWidth(inspectorBuild.root, floatingPanel.panelRect())
+                },
             minHeight = if (minimized) COLLAPSED_HEIGHT else INSPECTOR_MIN_HEIGHT,
             style = inspectorFloatingPanelStyle(),
         )
@@ -382,6 +387,24 @@ private fun UiScope.headerButton(label: String, nodeKey: String, onPress: () -> 
         onClick { onPress() }
     }
 }
+
+private fun inspectorPanelMinWidth(root: DOMNode, panelRect: Rect?): Int {
+    val tabBar = findNodeByKey(root, INSPECTOR_TAB_BAR_KEY) ?: return INSPECTOR_MIN_WIDTH
+    if (panelRect == null) return INSPECTOR_MIN_WIDTH
+    val contentWidth = inspectorTabBarContentWidth(tabBar)
+    if (contentWidth <= 0) return INSPECTOR_MIN_WIDTH
+    val leftInset = tabBar.bounds.x - panelRect.x
+    return inspectorMinWidthFor(contentWidth, leftInset, INSPECTOR_MIN_WIDTH)
+}
+
+internal fun inspectorTabBarContentWidth(tabBar: DOMNode): Int {
+    if (tabBar.children.isEmpty()) return tabBar.bounds.width
+    val contentRight = tabBar.children.maxOf { it.bounds.x + it.bounds.width }
+    return (contentRight - tabBar.bounds.x).coerceAtLeast(0)
+}
+
+internal fun inspectorMinWidthFor(tabBarWidth: Int, leftInset: Int, floor: Int): Int =
+    if (tabBarWidth <= 0) floor else maxOf(floor, tabBarWidth + leftInset.coerceAtLeast(0) * 2)
 
 private fun defaultInspectorPanelRect(viewportWidth: Int, viewportHeight: Int): Rect {
     val width = DEFAULT_WIDTH.coerceAtMost((viewportWidth - DEFAULT_MARGIN * 2).coerceAtLeast(INSPECTOR_MIN_WIDTH))

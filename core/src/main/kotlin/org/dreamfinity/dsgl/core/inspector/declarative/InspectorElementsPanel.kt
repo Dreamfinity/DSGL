@@ -64,7 +64,6 @@ internal fun UiScope.inspectorElementsPanel(
                     style = {
                         display = Display.Flex
                         flexDirection = FlexDirection.Column
-                        alignItems = AlignItems.Start
                         flexGrow = layout.detailsBoxRatio
                         flexShrink = 1f
                         flexBasis = 0.px
@@ -80,6 +79,7 @@ internal fun UiScope.inspectorElementsPanel(
                     style = {
                         display = Display.Flex
                         flexDirection = FlexDirection.Column
+                        alignItems = AlignItems.Start
                         flexGrow = 1f - layout.detailsBoxRatio
                         flexShrink = 1f
                         flexBasis = 0.px
@@ -209,6 +209,8 @@ private fun UiScope.boxModelSection(node: DOMNode?) {
         style = {
             display = Display.Flex
             flexDirection = FlexDirection.Column
+            justifyContent = JustifyContent.Start
+            alignItems = AlignItems.Center
             gap = SECTION_GAP.px
         }
     }) {
@@ -229,6 +231,7 @@ private fun UiScope.boxModelSection(node: DOMNode?) {
                     display = Display.Flex
                     flexDirection = FlexDirection.Row
                     justifyContent = JustifyContent.Start
+                    alignItems = AlignItems.Center
                 }
             }) {
                 boxModelDiagram(InspectorGeometrySupport.computeBoxes(node), node)
@@ -430,7 +433,7 @@ private fun UiScope.hintText(nodeKey: String, message: String) {
     text(message, {
         key = nodeKey
         style = {
-            color = HINT_COLOR
+            color = 0xffffffff.toInt()
             fontSize = ROW_FONT.px
             textWrap = TextWrap.Wrap
         }
@@ -490,7 +493,6 @@ private const val SELECTED_BG: Int = 0xFF2E4A66.toInt()
 private const val ROW_TEXT_COLOR: Int = 0xFFC2CEDB.toInt()
 private const val SELECTED_TEXT_COLOR: Int = 0xFFFFFFFF.toInt()
 private const val LABEL_COLOR: Int = 0xFF0C0C0D.toInt()
-private const val HINT_COLOR: Int = 0xFF0C0C0D.toInt()
 private const val NUMBER_COLOR: Int = 0xFF0C0C0D.toInt()
 private const val TRANSPARENT: Int = 0xFFB6A573.toInt()
 private const val MARGIN_BG: Int = 0xFFB08354.toInt()

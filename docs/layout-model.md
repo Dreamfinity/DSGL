@@ -41,6 +41,12 @@ Current flex behaviour is single-line row/column distribution:
 - cross-axis alignment from `align-items`
 - no public `flex-wrap` style property in the current model
 
+When content is larger than the container, `justify-content: center`/`end` (and `align-items: center`/`end`)
+keep the content centered/end-aligned by offsetting it into the negative free space, matching CSS: the leading
+edge clips and the trailing overflow stays reachable via scrolling on `overflow: auto`/`scroll` axes. The
+`space-between`/`space-around`/`space-evenly` distributions instead fall back to flex-start on overflow (no
+negative gaps).
+
 ### `display: grid`
 
 Current grid behaviour is numeric track-based:

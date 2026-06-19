@@ -565,7 +565,7 @@ class ContainerNode(
                     items[index].mainMarginStart +
                     items[index].mainMarginEnd
             } + gapTotal
-        val extra = (availableMain - usedMain).coerceAtLeast(0.0)
+        val extra = availableMain - usedMain
         val (mainStartOffset, spacing) = justifyOffsets(justifyContent, items.size, extra, gap.toDouble())
 
         var cursorMain = mainStartOffset
@@ -593,11 +593,7 @@ class ContainerNode(
             val childHeight = resolvedSize.height
             val resolvedCross = if (isRow) childHeight else childWidth
             val resolvedMain = if (isRow) childWidth else childHeight
-            val crossRoom =
-                (availableCross - resolvedCross - item.crossMarginStart - item.crossMarginEnd)
-                    .coerceAtLeast(
-                        0,
-                    )
+            val crossRoom = availableCross - resolvedCross - item.crossMarginStart - item.crossMarginEnd
             val crossOffset =
                 when (alignItems) {
                     AlignItems.Start, AlignItems.Stretch -> 0
@@ -641,23 +637,24 @@ class ContainerNode(
         baseGap: Double,
     ): Pair<Double, Double> {
         if (count <= 0) return 0.0 to baseGap
+        val packExtra = extra.coerceAtLeast(0.0)
         return when (justify) {
             JustifyContent.Start -> 0.0 to baseGap
             JustifyContent.Center -> (extra / 2.0) to baseGap
             JustifyContent.End -> extra to baseGap
             JustifyContent.SpaceBetween -> {
-                val spacing = if (count > 1) baseGap + (extra / (count - 1).toDouble()) else baseGap
+                val spacing = if (count > 1) baseGap + (packExtra / (count - 1).toDouble()) else baseGap
                 0.0 to spacing
             }
 
             JustifyContent.SpaceAround -> {
-                val spacing = baseGap + (extra / count.toDouble())
-                (extra / (count.toDouble() * 2.0)) to spacing
+                val spacing = baseGap + (packExtra / count.toDouble())
+                (packExtra / (count.toDouble() * 2.0)) to spacing
             }
 
             JustifyContent.SpaceEvenly -> {
-                val spacing = baseGap + (extra / (count + 1).toDouble())
-                (extra / (count + 1).toDouble()) to spacing
+                val spacing = baseGap + (packExtra / (count + 1).toDouble())
+                (packExtra / (count + 1).toDouble()) to spacing
             }
         }
     }

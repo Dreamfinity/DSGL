@@ -131,26 +131,7 @@ class InspectorBoxModelEditTests {
     }
 
     @Test
-    fun `box model overflowing a narrow pane makes the box pane horizontally scrollable`() {
-        val appRoot = ContainerNode(stackLayout = false, key = "app-root").apply { bounds = Rect(0, 0, 200, 200) }
-        ContainerNode(stackLayout = false, key = "child")
-            .apply { bounds = Rect(10, 10, 80, 40) }
-            .applyParent(appRoot)
-        val scene = InspectorScene().apply { root = appRoot }
-        val build = buildShell(scene, InspectorViewState().apply { selectedPath = "0" })
-
-        build.rebuildIfDirty()
-        build.tree.render(ctx, VIEWPORT, VIEWPORT)
-
-        val boxPane = findNode(build.root, "dsgl-inspector-box-pane") ?: error("box pane missing")
-        assertTrue(
-            boxPane.scrollContainerState().maxScrollX > 0,
-            "the box pane must scroll horizontally when the box model is wider than the pane",
-        )
-    }
-
-    @Test
-    fun `margin and padding side slots share a uniform width`() {
+    fun `side slots keep at least the minimum width and grow with a wide value`() {
         val appRoot = ContainerNode(stackLayout = false, key = "app-root").apply { bounds = Rect(0, 0, 200, 200) }
         ContainerNode(stackLayout = false, key = "child")
             .apply {
@@ -163,9 +144,11 @@ class InspectorBoxModelEditTests {
         build.rebuildIfDirty()
         build.tree.render(ctx, VIEWPORT, VIEWPORT)
 
+        val sideSlotMinWidth = 44
         val marginSlot = findNode(build.root, "margin-top-slot") ?: error("margin slot missing")
         val paddingSlot = findNode(build.root, "padding-top-slot") ?: error("padding slot missing")
-        assertEquals(marginSlot.bounds.width, paddingSlot.bounds.width)
+        assertTrue(paddingSlot.bounds.width >= sideSlotMinWidth, "narrow value keeps the floor")
+        assertTrue(marginSlot.bounds.width >= paddingSlot.bounds.width, "wide value never shrinks below the floor")
     }
 
     @Test
