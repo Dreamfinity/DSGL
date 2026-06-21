@@ -19,6 +19,7 @@ import org.dreamfinity.dsgl.core.render.RenderCommand
 import org.dreamfinity.dsgl.core.style.StyleEngine
 import org.dreamfinity.dsgl.core.style.StyleProperty
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -26,6 +27,23 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class InspectorTextEditingDomMigrationTests {
+    private val previousDeclarativeInspectorFlag: String? = System.getProperty("dsgl.inspector.declarative")
+
+    @BeforeTest
+    fun forceImperativeInspectorPath() {
+        System.setProperty("dsgl.inspector.declarative", "false")
+    }
+
+    @AfterTest
+    fun restoreDeclarativeInspectorFlag() {
+        val previous = previousDeclarativeInspectorFlag
+        if (previous == null) {
+            System.clearProperty("dsgl.inspector.declarative")
+        } else {
+            System.setProperty("dsgl.inspector.declarative", previous)
+        }
+    }
+
     private val ctx =
         object : UiMeasureContext {
             override val fontHeight: Int = 9

@@ -44,8 +44,7 @@ class SystemPortalHost(
     private val rootNode: SystemPortalRootNode = SystemPortalRootNode()
 
     private val inspectorDeclarative: Boolean =
-        java.lang.Boolean
-            .getBoolean("dsgl.inspector.declarative")
+        System.getProperty("dsgl.inspector.declarative")?.toBooleanStrictOrNull() ?: true
     private val declarativeInspectorEntry: DeclarativeInspectorPortalEntry? =
         if (inspectorDeclarative) DeclarativeInspectorPortalEntry(inspectorController) else null
     private val inspectorEntry: SystemPortalEntry =

@@ -20,6 +20,23 @@ import org.dreamfinity.dsgl.core.style.StyleProperty
 import kotlin.test.*
 
 class InspectorDragScrollDomMigrationTests {
+    private val previousDeclarativeInspectorFlag: String? = System.getProperty("dsgl.inspector.declarative")
+
+    @BeforeTest
+    fun forceImperativeInspectorPath() {
+        System.setProperty("dsgl.inspector.declarative", "false")
+    }
+
+    @AfterTest
+    fun restoreDeclarativeInspectorFlag() {
+        val previous = previousDeclarativeInspectorFlag
+        if (previous == null) {
+            System.clearProperty("dsgl.inspector.declarative")
+        } else {
+            System.setProperty("dsgl.inspector.declarative", previous)
+        }
+    }
+
     private val ctx =
         object : UiMeasureContext {
             override val fontHeight: Int = 9

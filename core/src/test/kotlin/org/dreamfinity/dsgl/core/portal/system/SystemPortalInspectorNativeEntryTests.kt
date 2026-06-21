@@ -26,6 +26,23 @@ import java.nio.file.Files
 import kotlin.test.*
 
 class SystemPortalInspectorNativeEntryTests {
+    private val previousDeclarativeInspectorFlag: String? = System.getProperty("dsgl.inspector.declarative")
+
+    @BeforeTest
+    fun forceImperativeInspectorPath() {
+        System.setProperty("dsgl.inspector.declarative", "false")
+    }
+
+    @AfterTest
+    fun restoreDeclarativeInspectorFlag() {
+        val previous = previousDeclarativeInspectorFlag
+        if (previous == null) {
+            System.clearProperty("dsgl.inspector.declarative")
+        } else {
+            System.setProperty("dsgl.inspector.declarative", previous)
+        }
+    }
+
     private val ctx =
         object : UiMeasureContext {
             override val fontHeight: Int = 9

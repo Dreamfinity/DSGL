@@ -10,6 +10,8 @@ import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.portal.panel.FloatingPanelDragSession
 import org.dreamfinity.dsgl.core.portal.panel.FloatingPanelDragType
 import org.dreamfinity.dsgl.core.portal.panel.FloatingPanelState
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -19,6 +21,23 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class SystemPortalEntryInfrastructureTests {
+    private val previousDeclarativeInspectorFlag: String? = System.getProperty("dsgl.inspector.declarative")
+
+    @BeforeTest
+    fun forceImperativeInspectorPath() {
+        System.setProperty("dsgl.inspector.declarative", "false")
+    }
+
+    @AfterTest
+    fun restoreDeclarativeInspectorFlag() {
+        val previous = previousDeclarativeInspectorFlag
+        if (previous == null) {
+            System.clearProperty("dsgl.inspector.declarative")
+        } else {
+            System.setProperty("dsgl.inspector.declarative", previous)
+        }
+    }
+
     @Test
     fun `system portal host exposes explicit persistent entries`() {
         val host = SystemPortalHost(InspectorController())
