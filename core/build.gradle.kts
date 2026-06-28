@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
 plugins {
     id("dsgl-core.conventions")
     id("dsgl-linter.conventions")
@@ -20,6 +22,11 @@ val minLineCoverageRatio =
 
 jacoco {
     toolVersion = "0.8.12"
+}
+
+tasks.withType<KotlinCompile>().configureEach {
+    compilerOptions.freeCompilerArgs.add("-Xexplicit-context-arguments")
+    compilerOptions.freeCompilerArgs.add("-Xcollection-literals")
 }
 
 tasks.test {
