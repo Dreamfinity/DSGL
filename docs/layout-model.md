@@ -47,6 +47,13 @@ edge clips and the trailing overflow stays reachable via scrolling on `overflow:
 `space-between`/`space-around`/`space-evenly` distributions instead fall back to flex-start on overflow (no
 negative gaps).
 
+A flex container that is **not `overflow: visible` on its cross-axis** (e.g. a column with `overflow-x: auto`)
+sizes its non-`stretch` children to their content on that axis instead of clamping them to the container width,
+so the container's content extent reflects the widest child and can scroll to it — the standard CSS behavior for
+a scrollable box. `align-items: stretch` still stretches to the container, and an explicit cross-axis size is
+always honored. Give such rows `min-width: 100%` to keep short rows filling the viewport while long rows extend
+and scroll.
+
 ### `display: grid`
 
 Current grid behaviour is numeric track-based:

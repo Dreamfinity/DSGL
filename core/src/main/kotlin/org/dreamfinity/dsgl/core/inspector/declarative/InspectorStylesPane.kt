@@ -5,6 +5,7 @@ import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.dsl.text
 import org.dreamfinity.dsgl.core.inspector.InspectorComputedStyleSupport
+import org.dreamfinity.dsgl.core.inspector.InspectorEditorRegistry
 import org.dreamfinity.dsgl.core.style.AlignItems
 import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
@@ -14,8 +15,9 @@ import org.dreamfinity.dsgl.core.style.StyleInspection
 import org.dreamfinity.dsgl.core.style.StyleProperty
 import org.dreamfinity.dsgl.core.style.StyleSourceKind
 import org.dreamfinity.dsgl.core.style.TextWrap
+import org.dreamfinity.dsgl.core.style.parseColor
 
-internal fun UiScope.inspectorStylesSection(node: DOMNode?) {
+internal fun UiScope.inspectorStylesSection(node: DOMNode?, onOpenColorPicker: (StyleProperty) -> Unit) {
     if (node == null) return
     val rows = inspectorStyleRows(StyleEngine.inspect(node))
     div({
@@ -44,12 +46,12 @@ internal fun UiScope.inspectorStylesSection(node: DOMNode?) {
                 }
             })
         } else {
-            rows.forEach { styleRow(it) }
+            rows.forEach { styleRow(it, onOpenColorPicker) }
         }
     }
 }
 
-private fun UiScope.styleRow(entry: StyleRowEntry) {
+private fun UiScope.styleRow(entry: StyleRowEntry, onOpenColorPicker: (StyleProperty) -> Unit) {
     div({
         key = "style-row:${entry.key}"
         style = {
@@ -61,14 +63,27 @@ private fun UiScope.styleRow(entry: StyleRowEntry) {
             minWidth = STYLE_ROW_MIN_WIDTH.px
         }
     }) {
-        text("${entry.key}: ${entry.value}", {
-            key = "style-name:${entry.key}"
+        div({
+            key = "style-name-group:${entry.key}"
             style = {
-                color = STYLE_VALUE_COLOR
-                fontSize = STYLE_FONT.px
-                textWrap = TextWrap.NoWrap
+                display = Display.Flex
+                flexDirection = FlexDirection.Row
+                alignItems = AlignItems.Center
+                gap = STYLE_SWATCH_GAP.px
             }
-        })
+        }) {
+            text("${entry.key}: ${entry.value}", {
+                key = "style-name:${entry.key}"
+                style = {
+                    color = STYLE_VALUE_COLOR
+                    fontSize = STYLE_FONT.px
+                    textWrap = TextWrap.NoWrap
+                }
+            })
+            if (InspectorEditorRegistry.isColorProperty(entry.property)) {
+                colorSwatch(entry, onOpenColorPicker)
+            }
+        }
         text(kindLabel(entry.kind), {
             key = "style-kind:${entry.key}"
             style = {
@@ -80,6 +95,25 @@ private fun UiScope.styleRow(entry: StyleRowEntry) {
     }
 }
 
+private fun UiScope.colorSwatch(entry: StyleRowEntry, onOpenColorPicker: (StyleProperty) -> Unit) {
+    div({
+        key = "style-color-swatch:${entry.key}"
+        onMouseClick = { onOpenColorPicker(entry.property) }
+        style = {
+            width = STYLE_SWATCH_SIZE.px
+            height = STYLE_SWATCH_SIZE.px
+            flexShrink = 0f
+            backgroundColor = swatchColor(entry.value)
+            border {
+                width = 1.px
+                color = STYLE_SWATCH_BORDER
+            }
+        }
+    })
+}
+
+private fun swatchColor(literal: String): Int = runCatching { parseColor(literal) }.getOrNull() ?: STYLE_SWATCH_FALLBACK
+
 internal fun inspectorStyleRows(inspection: StyleInspection): List<StyleRowEntry> =
     StyleProperty.entries.mapNotNull { property ->
         val kind = inspection.propertySources[property]?.kind ?: StyleSourceKind.Default
@@ -90,6 +124,7 @@ internal fun inspectorStyleRows(inspection: StyleInspection): List<StyleRowEntry
                 key = property.key,
                 value = InspectorComputedStyleSupport.literalFromComputed(inspection.computed, property),
                 kind = kind,
+                property = property,
             )
         }
     }
@@ -115,6 +150,10 @@ private fun kindColor(kind: StyleSourceKind): Int =
 private const val STYLE_ROW_GAP: Int = 2
 private const val STYLE_ROW_INNER_GAP: Int = 8
 private const val STYLE_ROW_MIN_WIDTH: Int = 220
+private const val STYLE_SWATCH_GAP: Int = 6
+private const val STYLE_SWATCH_SIZE: Int = 16
+private const val STYLE_SWATCH_BORDER: Int = 0xFF0C0C0D.toInt()
+private const val STYLE_SWATCH_FALLBACK: Int = 0xFF3F4A57.toInt()
 private const val STYLE_HEADER_FONT: Int = 24
 private const val STYLE_FONT: Int = 24
 private const val STYLE_TAG_FONT: Int = 24

@@ -14,6 +14,7 @@ internal fun UiScope.inspectorElementsPanel(
     onSelect: (String) -> Unit,
     onToggle: (String) -> Unit,
     onHover: (String?) -> Unit,
+    onOpenColorPicker: (StyleProperty) -> Unit,
     layout: InspectorLayoutState,
 ) {
     val rowContext = TreeRowContext(selectedPath, expandedPaths, onSelect, onToggle, onHover)
@@ -24,6 +25,7 @@ internal fun UiScope.inspectorElementsPanel(
             display = Display.Flex
             flexDirection = FlexDirection.Column
             flexGrow = 1f
+            minHeight = 0.px
             gap = SECTION_GAP.px
         }
     }) {
@@ -33,6 +35,7 @@ internal fun UiScope.inspectorElementsPanel(
                 display = Display.Flex
                 flexDirection = FlexDirection.Row
                 flexGrow = 1f
+                minHeight = 0.px
             }
         }) {
             div({
@@ -49,49 +52,58 @@ internal fun UiScope.inspectorElementsPanel(
                 inspectorTreePane(scene, rowContext)
             }
             splitter("dsgl-inspector-splitter-h", rowSplitter = true)
-            div({
-                key = "dsgl-inspector-details"
-                style = {
-                    display = Display.Flex
-                    flexDirection = FlexDirection.Column
-                    flexGrow = 1f - layout.treeRatio
-                    flexShrink = 1f
-                    flexBasis = 0.px
-                }
-            }) {
-                div({
-                    key = "dsgl-inspector-box-pane"
-                    style = {
-                        display = Display.Flex
-                        flexDirection = FlexDirection.Column
-                        flexGrow = layout.detailsBoxRatio
-                        flexShrink = 1f
-                        flexBasis = 0.px
-                        overflow = Overflow.Auto
-                        padding = 4.px
-                    }
-                }) {
-                    boxModelSection(selectedNode)
-                }
-                splitter("dsgl-inspector-splitter-v", rowSplitter = false)
-                div({
-                    key = "dsgl-inspector-styles-pane"
-                    style = {
-                        display = Display.Flex
-                        flexDirection = FlexDirection.Column
-                        alignItems = AlignItems.Start
-                        flexGrow = 1f - layout.detailsBoxRatio
-                        flexShrink = 1f
-                        flexBasis = 0.px
-                        overflow = Overflow.Auto
-                        padding = 4.px
-                    }
-                }) {
-                    inspectorStylesSection(selectedNode)
-                }
-            }
+            inspectorDetailsColumn(selectedNode, layout, onOpenColorPicker)
         }
         inspectorBreadcrumbs(scene, selectedPath, onSelect)
+    }
+}
+
+private fun UiScope.inspectorDetailsColumn(
+    selectedNode: DOMNode?,
+    layout: InspectorLayoutState,
+    onOpenColorPicker: (StyleProperty) -> Unit,
+) {
+    div({
+        key = "dsgl-inspector-details"
+        style = {
+            display = Display.Flex
+            flexDirection = FlexDirection.Column
+            flexGrow = 1f - layout.treeRatio
+            flexShrink = 1f
+            flexBasis = 0.px
+            minHeight = 0.px
+        }
+    }) {
+        div({
+            key = "dsgl-inspector-box-pane"
+            style = {
+                display = Display.Flex
+                flexDirection = FlexDirection.Column
+                flexGrow = layout.detailsBoxRatio
+                flexShrink = 1f
+                flexBasis = 0.px
+                overflow = Overflow.Auto
+                padding = 4.px
+            }
+        }) {
+            boxModelSection(selectedNode)
+        }
+        splitter("dsgl-inspector-splitter-v", rowSplitter = false)
+        div({
+            key = "dsgl-inspector-styles-pane"
+            style = {
+                display = Display.Flex
+                flexDirection = FlexDirection.Column
+                alignItems = AlignItems.Start
+                flexGrow = 1f - layout.detailsBoxRatio
+                flexShrink = 1f
+                flexBasis = 0.px
+                overflow = Overflow.Auto
+                padding = 4.px
+            }
+        }) {
+            inspectorStylesSection(selectedNode, onOpenColorPicker)
+        }
     }
 }
 
@@ -117,6 +129,7 @@ private fun UiScope.inspectorTreePane(scene: InspectorScene, context: TreeRowCon
         style = {
             display = Display.Flex
             flexDirection = FlexDirection.Column
+            alignItems = AlignItems.Start
             gap = ROW_GAP.px
             flexGrow = 1f
             flexShrink = 1f
@@ -151,18 +164,23 @@ private fun UiScope.inspectorTreeRow(
             flexDirection = FlexDirection.Row
             alignItems = AlignItems.Center
             gap = ROW_INNER_GAP.px
+            minWidth = 100.percent
         }
     }) {
         if (depth > 0) {
             div({
                 key = "ind:$path"
-                style = { width = (depth * INDENT_PX).px }
+                style = {
+                    width = (depth * INDENT_PX).px
+                    flexShrink = 0f
+                }
             })
         }
         if (hasChildren) {
             button(if (expanded) EXPANDED_GLYPH else COLLAPSED_GLYPH, {
                 key = "exp:$path"
                 style = {
+                    flexShrink = 0f
                     backgroundColor = EXPANDER_BG
                     color = ROW_TEXT_COLOR
                     fontSize = ROW_FONT.px
@@ -174,7 +192,10 @@ private fun UiScope.inspectorTreeRow(
         } else {
             div({
                 key = "twig:$path"
-                style = { width = TWISTY_PX.px }
+                style = {
+                    width = TWISTY_PX.px
+                    flexShrink = 0f
+                }
             })
         }
         div({
@@ -187,6 +208,7 @@ private fun UiScope.inspectorTreeRow(
                 flexDirection = FlexDirection.Row
                 alignItems = AlignItems.Center
                 flexGrow = 1f
+                flexShrink = 0f
                 backgroundColor = if (selected) SELECTED_BG else ROW_BG
                 padding(ROW_PAD_H.px, ROW_PAD_V.px)
             }

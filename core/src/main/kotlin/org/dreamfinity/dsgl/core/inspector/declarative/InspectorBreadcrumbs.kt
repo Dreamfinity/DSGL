@@ -19,6 +19,7 @@ internal fun UiScope.inspectorBreadcrumbs(scene: InspectorScene, selectedPath: S
             display = Display.Flex
             flexDirection = FlexDirection.Row
             alignItems = AlignItems.Center
+            flexShrink = 0f
             gap = CRUMB_GAP.px
             backgroundColor = CRUMB_BAR_BG
             minHeight = 2.em

@@ -6,11 +6,13 @@ import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.hooks.useState
 import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
+import org.dreamfinity.dsgl.core.style.StyleProperty
 
 internal fun UiScope.declarativeInspectorShell(
     scene: InspectorScene,
     viewState: InspectorViewState,
     layout: InspectorLayoutState,
+    onOpenColorPicker: (StyleProperty) -> Unit,
 ) {
     var activeTab by useState(InspectorTab.Elements)
     div({
@@ -18,6 +20,7 @@ internal fun UiScope.declarativeInspectorShell(
         style = {
             display = Display.Flex
             flexDirection = FlexDirection.Row
+            flexShrink = 0f
             gap = TAB_GAP.px
         }
     }) {
@@ -49,6 +52,7 @@ internal fun UiScope.declarativeInspectorShell(
                     onSelect = { viewState.selectedPath = it },
                     onToggle = { viewState.toggleExpanded(it) },
                     onHover = { viewState.hoveredPath = it },
+                    onOpenColorPicker = onOpenColorPicker,
                     layout = layout,
                 )
             InspectorTab.Components ->

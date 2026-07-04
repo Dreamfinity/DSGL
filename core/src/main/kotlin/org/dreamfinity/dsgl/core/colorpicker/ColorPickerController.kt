@@ -1,9 +1,7 @@
 package org.dreamfinity.dsgl.core.colorpicker
 
-import org.dreamfinity.dsgl.core.dom.layout.Rect
-import org.dreamfinity.dsgl.core.event.KeyCodes
-import org.dreamfinity.dsgl.core.event.KeyModifiers
-import org.dreamfinity.dsgl.core.event.MouseButton
+import org.dreamfinity.dsgl.core.dom.layout.*
+import org.dreamfinity.dsgl.core.event.*
 import org.dreamfinity.dsgl.core.popup.FloatingPaneDragModel
 import org.dreamfinity.dsgl.core.render.RenderCommand
 import kotlin.math.roundToInt
@@ -1114,6 +1112,7 @@ class ColorPickerController(
                         key == "l" || (key == "v" && state.mode == ColorFormatMode.HSB) ->
                             value.toFloatOrNull()
                                 ?: return false
+
                         state.mode == ColorFormatMode.HSL -> currentHsl.lightness * 100f
                         else -> currentHsv.brightness * 100f
                     }
@@ -1148,7 +1147,8 @@ class ColorPickerController(
         val values = linkedMapOf<String, String>()
         when (state.mode) {
             ColorFormatMode.HEX -> {
-                values["hex"] = ColorTextCodec.formatHex(state.color, includeAlpha = state.alphaEnabled)
+                values["hex"] =
+                    ColorTextCodec.formatHex(state.color, includeAlpha = state.alphaEnabled, format = state.rgbOrder)
             }
 
             ColorFormatMode.RGB -> {

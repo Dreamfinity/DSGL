@@ -18,6 +18,9 @@ import org.dreamfinity.dsgl.core.render.RenderCommand
 import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.StyleApplicationScope
+import org.dreamfinity.dsgl.core.style.StyleEngine
+import org.dreamfinity.dsgl.core.style.StyleProperty
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -87,6 +90,49 @@ class InspectorElementsPanelTests {
         assertNull(findNode(build.root, "content-size"))
     }
 
+    @AfterTest
+    fun cleanup() {
+        StyleEngine.clearAllInspectorOverrides()
+        StyleEngine.clearCache()
+    }
+
+    @Test
+    fun `narrow tree pane preserves indentation and overflows for horizontal scroll`() {
+        val build = buildPanel(sampleScene(), rootSize = NARROW)
+        build.rebuildIfDirty()
+        build.tree.render(ctx, NARROW, NARROW)
+
+        val childRow = findNode(build.root, "row:0") ?: error("child row missing")
+        val indent = findNode(build.root, "ind:0") ?: error("indent cell missing")
+        val pane = findNode(build.root, "dsgl-inspector-tree-pane") ?: error("tree pane missing")
+        assertEquals(INDENT_PX, indent.bounds.width)
+        assertTrue(childRow.bounds.width > pane.bounds.width, "row should overflow the narrow pane for horizontal scroll")
+    }
+
+    @Test
+    fun `a color style row renders a clickable swatch that opens the color picker`() {
+        val scene = sampleScene()
+        val target =
+            scene.root
+                ?.children
+                ?.first() ?: error("sample child missing")
+        StyleEngine.setInspectorOverrideLiteral(target, StyleProperty.FOREGROUND_COLOR, "#FF3366CC")
+        var opened: StyleProperty? = null
+        val build = buildPanel(scene) { opened = it }
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        clickElement(build, "lbl:0")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        val swatchKey = "style-color-swatch:${StyleProperty.FOREGROUND_COLOR.key}"
+        val swatch = findNode(build.root, swatchKey) as? ContainerNode ?: error("color swatch should render")
+        assertEquals(0xFF3366CC.toInt(), swatch.backgroundColor)
+        clickElement(build, swatchKey)
+        assertEquals(StyleProperty.FOREGROUND_COLOR, opened)
+    }
+
     private fun sampleScene(): InspectorScene {
         val appRoot =
             ContainerNode(stackLayout = false, key = "app-root").apply {
@@ -107,7 +153,7 @@ class InspectorElementsPanelTests {
         }
     }
 
-    private fun buildPanel(scene: InspectorScene): DomainHookRenderBuild {
+    private fun buildPanel(scene: InspectorScene, rootSize: Int = VIEWPORT, onOpenColorPicker: (StyleProperty) -> Unit = {}): DomainHookRenderBuild {
         val viewState = InspectorViewState()
         val layout = InspectorLayoutState()
         val build =
@@ -117,13 +163,13 @@ class InspectorElementsPanelTests {
                         applyStyle {
                             display = Display.Flex
                             flexDirection = FlexDirection.Column
-                            width = VIEWPORT.px
-                            height = VIEWPORT.px
+                            width = rootSize.px
+                            height = rootSize.px
                         }
                     }
                 },
                 styleScope = StyleApplicationScope.System,
-                buildBlock = { declarativeInspectorShell(scene, viewState, layout) },
+                buildBlock = { declarativeInspectorShell(scene, viewState, layout, onOpenColorPicker) },
             )
         viewState.onChanged = { build.markDirty() }
         layout.onChanged = { build.markDirty() }
@@ -167,5 +213,7 @@ class InspectorElementsPanelTests {
 
     private companion object {
         private const val VIEWPORT: Int = 400
+        private const val NARROW: Int = 160
+        private const val INDENT_PX: Int = 16
     }
 }

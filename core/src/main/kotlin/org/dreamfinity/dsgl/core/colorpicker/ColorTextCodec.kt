@@ -47,16 +47,17 @@ object ColorTextCodec {
         }
     }
 
-    fun formatHex(color: RgbaColor, includeAlpha: Boolean): String {
+    fun formatHex(color: RgbaColor, includeAlpha: Boolean, format: RgbChannelOrder = RgbChannelOrder.RGBA): String {
         val c = color.normalized()
         val r = (c.r * 255f + 0.5f).toInt().coerceIn(0, 255)
         val g = (c.g * 255f + 0.5f).toInt().coerceIn(0, 255)
         val b = (c.b * 255f + 0.5f).toInt().coerceIn(0, 255)
         val a = (c.a * 255f + 0.5f).toInt().coerceIn(0, 255)
-        return if (includeAlpha) {
-            "#%02X%02X%02X%02X".format(r, g, b, a)
-        } else {
-            "#%02X%02X%02X".format(r, g, b)
+        return when (format) {
+            RgbChannelOrder.RGBA if includeAlpha -> "#%02X%02X%02X%02X".format(r, g, b, a)
+            RgbChannelOrder.RGBA -> "#%02X%02X%02X".format(r, g, b)
+            RgbChannelOrder.ARGB if includeAlpha -> "#%02X%02X%02X%02X".format(a, r, g, b)
+            RgbChannelOrder.ARGB -> "#%02X%02X%02X".format(r, g, b)
         }
     }
 

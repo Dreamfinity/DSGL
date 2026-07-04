@@ -105,7 +105,7 @@ class DeclarativeInspectorShellTests {
                     }
                 },
                 styleScope = StyleApplicationScope.System,
-                buildBlock = { declarativeInspectorShell(scene, viewState, layout) },
+                buildBlock = { declarativeInspectorShell(scene, viewState, layout) {} },
             )
         viewState.onChanged = { build.markDirty() }
         layout.onChanged = { build.markDirty() }

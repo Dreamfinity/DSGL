@@ -483,6 +483,7 @@ class ContainerNode(
         val availableCross = if (isRow) viewportContentHeight() else viewportContentWidth()
         val availableOuterWidth = viewportContentWidth()
         val availableOuterHeight = viewportContentHeight()
+        val crossAxisScrolls = (if (isRow) overflowY else overflowX) != Overflow.Visible
 
         if (children.isEmpty()) return
 
@@ -494,6 +495,7 @@ class ContainerNode(
                         child = child,
                         availableOuterWidth = availableOuterWidth,
                         availableOuterHeight = availableOuterHeight,
+                        measureConstraintWidth = if (!isRow && crossAxisScrolls) null else availableOuterWidth,
                     )
                 FlexItem(
                     child = child,
@@ -578,6 +580,7 @@ class ContainerNode(
                 when {
                     item.explicitCross != null -> item.explicitCross
                     alignItems == AlignItems.Stretch -> crossAvailable
+                    crossAxisScrolls -> item.measuredCross
                     else -> item.measuredCross.coerceAtMost(crossAvailable)
                 }.coerceAtLeast(0)
             val candidateWidth = if (isRow) mainSize else crossSize
@@ -918,6 +921,7 @@ class ContainerNode(
         child: DOMNode,
         availableOuterWidth: Int?,
         availableOuterHeight: Int? = null,
+        measureConstraintWidth: Int? = availableOuterWidth,
     ): Size {
         ScrollPerformanceCounters.incrementMeasureChildForLayoutCalls()
         child.resolveLayoutStyleValues(
@@ -925,7 +929,7 @@ class ContainerNode(
             parentContentWidth = availableOuterWidth,
             parentContentHeight = availableOuterHeight,
         )
-        return child.clampMeasuredOuterSize(child.measureForLayout(ctx, availableOuterWidth))
+        return child.clampMeasuredOuterSize(child.measureForLayout(ctx, measureConstraintWidth))
     }
 
     private fun constrainContentWidthForOuterLimit(outerLimit: Int, child: DOMNode): Int {
@@ -937,7 +941,6 @@ class ContainerNode(
         width?.let { explicitWidth ->
             val normalizedExplicit = explicitWidth.coerceAtLeast(0)
             if (parent?.overflowX != Overflow.Visible) {
-                // Scroll-capable/clipped parents must be able to observe real content width.
                 return normalizedExplicit
             }
             return constrainedContentWidth?.let { limit ->

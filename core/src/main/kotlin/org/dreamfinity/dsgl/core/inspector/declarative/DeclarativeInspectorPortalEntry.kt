@@ -28,6 +28,7 @@ import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.JustifyContent
 import org.dreamfinity.dsgl.core.style.StyleApplicationScope
+import org.dreamfinity.dsgl.core.style.StyleProperty
 import org.dreamfinity.dsgl.core.style.TextWrap
 
 internal class DeclarativeInspectorPortalEntry(
@@ -63,7 +64,11 @@ internal class DeclarativeInspectorPortalEntry(
                 }
             },
             styleScope = StyleApplicationScope.System,
-            buildBlock = { declarativeInspectorShell(scene, viewState, layout) },
+            buildBlock = {
+                declarativeInspectorShell(scene, viewState, layout) { property ->
+                    openInspectorColorPicker(inspectorController, scene, viewState, inspectorBuild.root, property)
+                }
+            },
         )
     private val headerControlsNode: DOMNode = buildInspectorHeaderControls(inspectorController)
     override val node: DOMNode = floatingPanel.node()
@@ -73,6 +78,8 @@ internal class DeclarativeInspectorPortalEntry(
     private var lastBodyWidth: Int = -1
     private var lastBodyHeight: Int = -1
     private var pickConsumedDown: Boolean = false
+    private var wasMinimized: Boolean = false
+    private var expandedHeight: Int = DEFAULT_HEIGHT
 
     init {
         floatingPanel.setHeaderContent(headerControlsNode)
@@ -121,6 +128,7 @@ internal class DeclarativeInspectorPortalEntry(
         }
         updateInspectedScene(scene, inspectorBuild, frame)
         scene.hookRuntime?.setProfilingEnabled(true)
+        markDirtyWhileColorPickerOpen(inspectorController, inspectorBuild)
         val minimized = inspectorController.panelState == InspectorPanelState.Minimized
         floatingPanel.setBodyContent(if (minimized) null else inspectorBuild.root)
         floatingPanel.configure(
@@ -133,11 +141,18 @@ internal class DeclarativeInspectorPortalEntry(
                 } else {
                     inspectorPanelMinWidth(inspectorBuild.root, floatingPanel.panelRect())
                 },
-            minHeight = if (minimized) COLLAPSED_HEIGHT else INSPECTOR_MIN_HEIGHT,
+            minHeight =
+                if (minimized) {
+                    COLLAPSED_HEIGHT
+                } else {
+                    inspectorPanelMinHeight(inspectorBuild.root, floatingPanel.panelRect(), floatingPanel.bodyRect())
+                },
             style = inspectorFloatingPanelStyle(),
         )
         val rect = state.panelState.currentRectOrNull() ?: defaultInspectorPanelRect(viewportWidth, viewportHeight)
-        val resolved = if (minimized) Rect(rect.x, rect.y, rect.width, COLLAPSED_HEIGHT) else rect
+        expandedHeight = nextExpandedHeight(rect, wasMinimized, expandedHeight, INSPECTOR_MIN_HEIGHT)
+        val resolved = resolveInspectorPanelRect(rect, minimized, wasMinimized, expandedHeight, COLLAPSED_HEIGHT)
+        wasMinimized = minimized
         state.panelState.updateFromRect(resolved)
         if (state.dragSession.active) {
             floatingPanel.handleMouseMove(frame.cursorX, frame.cursorY, viewportWidth, viewportHeight) { }
@@ -406,6 +421,50 @@ internal fun inspectorTabBarContentWidth(tabBar: DOMNode): Int {
 internal fun inspectorMinWidthFor(tabBarWidth: Int, leftInset: Int, floor: Int): Int =
     if (tabBarWidth <= 0) floor else maxOf(floor, tabBarWidth + leftInset.coerceAtLeast(0) * 2)
 
+internal fun resolveInspectorPanelRect(
+    current: Rect,
+    minimized: Boolean,
+    wasMinimized: Boolean,
+    expandedHeight: Int,
+    collapsedHeight: Int,
+): Rect =
+    when {
+        minimized -> Rect(current.x, current.y, current.width, collapsedHeight)
+        wasMinimized -> Rect(current.x, current.y, current.width, expandedHeight)
+        else -> current
+    }
+
+private fun nextExpandedHeight(
+    current: Rect,
+    wasMinimized: Boolean,
+    expandedHeight: Int,
+    floor: Int,
+): Int = if (wasMinimized) expandedHeight else current.height.coerceAtLeast(floor)
+
+private fun markDirtyWhileColorPickerOpen(controller: InspectorController, build: DomainHookRenderBuild) {
+    if (controller.isColorPickerOpen()) build.markDirty()
+}
+
+private fun inspectorPanelMinHeight(root: DOMNode, panelRect: Rect?, bodyRect: Rect?): Int {
+    if (panelRect == null || bodyRect == null) return INSPECTOR_MIN_HEIGHT
+    val chrome = (panelRect.height - bodyRect.height).coerceAtLeast(0)
+    val tabBarHeight = findNodeByKey(root, INSPECTOR_TAB_BAR_KEY)?.bounds?.height ?: TAB_BAR_FALLBACK_HEIGHT
+    val needed = chrome + tabBarHeight + CONTENT_MIN_HEIGHT + SHELL_PADDING * 2 + SHELL_GAP
+    return maxOf(INSPECTOR_MIN_HEIGHT, needed)
+}
+
+private fun openInspectorColorPicker(
+    controller: InspectorController,
+    scene: InspectorScene,
+    viewState: InspectorViewState,
+    hookRoot: DOMNode,
+    property: StyleProperty,
+) {
+    val node = scene.root?.let { resolveNodeByPath(it, viewState.selectedPath) } ?: return
+    val anchor = findNodeByKey(hookRoot, "style-color-swatch:${property.key}")?.bounds ?: node.bounds
+    controller.openColorPicker(node, property, anchor)
+}
+
 private fun defaultInspectorPanelRect(viewportWidth: Int, viewportHeight: Int): Rect {
     val width = DEFAULT_WIDTH.coerceAtMost((viewportWidth - DEFAULT_MARGIN * 2).coerceAtLeast(INSPECTOR_MIN_WIDTH))
     val height = DEFAULT_HEIGHT.coerceAtMost((viewportHeight - DEFAULT_MARGIN * 2).coerceAtLeast(INSPECTOR_MIN_HEIGHT))
@@ -420,6 +479,8 @@ private const val MINIMIZE_GLYPH: String = "-"
 private const val CLOSE_GLYPH: String = "x"
 private const val INSPECTOR_MIN_WIDTH: Int = 360
 private const val INSPECTOR_MIN_HEIGHT: Int = 200
+private const val CONTENT_MIN_HEIGHT: Int = 180
+private const val TAB_BAR_FALLBACK_HEIGHT: Int = 36
 private const val COLLAPSED_HEIGHT: Int = 64
 private const val DEFAULT_WIDTH: Int = 680
 private const val DEFAULT_HEIGHT: Int = 460

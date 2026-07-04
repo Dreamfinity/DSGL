@@ -257,6 +257,8 @@ class InspectorController(
         colorPickerManager = portalService
     }
 
+    internal fun isColorPickerOpen(): Boolean = colorPickerManager.isOpen()
+
     fun toggleMode() {
         if (!active) return
         mode = if (mode == InspectorMode.Pick) InspectorMode.Locked else InspectorMode.Pick
@@ -1973,7 +1975,7 @@ class InspectorController(
         return rawIndex.coerceIn(0, text.length)
     }
 
-    private fun openColorPicker(selected: DOMNode, property: StyleProperty, anchorRect: Rect) {
+    internal fun openColorPicker(selected: DOMNode, property: StyleProperty, anchorRect: Rect) {
         val literal = literalForEdit(selected, property)
         val parsedByStyle = runCatching { RgbaColor.fromArgbInt(parseColor(literal)) }.getOrNull()
         val parsedByCodec = ColorTextCodec.parse(literal)
