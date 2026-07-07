@@ -219,45 +219,6 @@ class DomainSurfaceInteractionPathTests {
     }
 
     @Test
-    fun `locked inspector consumes only inside panel and falls through outside panel`() {
-        val inspector = InspectorController()
-        val systemHost = SystemPortalHost(inspector)
-        val root = inspectedRoot()
-        systemHost.onInputFrame(1280, 720)
-        inspector.toggle()
-        inspector.setPickMode(false)
-        systemHost.syncFrame(
-            root,
-            inspectedLayoutRevision = 1L,
-            cursorX = 984,
-            cursorY = 144,
-            inspectorPointerCaptured = false,
-        )
-        systemHost.render(ctx, 1280, 720)
-
-        val panelRect = inspector.floatingPanelRect() ?: error("inspector panel rect missing")
-        val outsideX = if (panelRect.x > 40) panelRect.x - 20 else panelRect.x + panelRect.width + 20
-        val outsideY = (panelRect.y + panelRect.height / 2).coerceIn(1, 719)
-        assertFalse(panelRect.contains(outsideX, outsideY))
-
-        val fixture =
-            DomainSurfaceInputFixture(
-                debugHandler = { _, _, _ -> false },
-                systemPortalHandler = { x, y, button -> systemHost.handleMouseDown(x, y, button) },
-                applicationPortalHandler = { _, _, _ -> false },
-            )
-
-        var appRootReceivedOutside = false
-        val consumedOutside =
-            fixture.dispatchMouseDown(outsideX, outsideY, MouseButton.LEFT) {
-                appRootReceivedOutside = true
-                true
-            }
-        assertEquals(ScreenDomainSurfaces.ApplicationRoot, consumedOutside)
-        assertTrue(appRootReceivedOutside)
-    }
-
-    @Test
     fun `application portal consumption prevents app-root fallthrough`() {
         val fixture =
             DomainSurfaceInputFixture(

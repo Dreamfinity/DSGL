@@ -31,10 +31,11 @@ surfaces.
 
 Do not treat these as extension contracts:
 
-- `org.dreamfinity.dsgl.core.*.internal.*` packages (modal internals, inspector internals, portal/runtime internals,
-  color-picker internals)
+- `org.dreamfinity.dsgl.core.*.internal.*` packages (modal internals, portal/runtime internals, color-picker
+  internals)
 - runtime plumbing classes such as `HotReloadBridge`, low-level portal hosts, internal engine state holders
-- system/debug domain internals and inspector implementation nodes
+- system/debug domain internals and inspector implementation nodes (the declarative inspector's `internal`
+  entries/nodes/controller)
 
 If you rely on these directly, expect breakage across normal development changes.
 

@@ -118,7 +118,6 @@ abstract class DsglScreenHost(
     private val colorSamplerOwnershipRouter: ActiveColorSamplerOwnershipRouter = ActiveColorSamplerOwnershipRouter()
     private var activeColorSamplerOwner: ActiveColorSamplerOwner = ActiveColorSamplerOwner.None
     private var activeInlineColorSamplerNode: ColorPickerInlineNode? = null
-    private val inspectorInputDebug: Boolean = false
     private val perfDebug: Boolean =
         java.lang.Boolean
             .getBoolean("dsgl.perf.debug")
@@ -203,7 +202,6 @@ abstract class DsglScreenHost(
             ) ?: return
         val domainDebugState =
             syncInspectorAndResolveSurfaceState(
-                tree = tree,
                 dsglMouseX = frameCursor.mouseX,
                 dsglMouseY = frameCursor.mouseY,
             )
@@ -346,30 +344,15 @@ abstract class DsglScreenHost(
         )
     }
 
-    private fun syncInspectorAndResolveSurfaceState(
-        tree: DomTree,
-        dsglMouseX: Int,
-        dsglMouseY: Int,
-    ): DomainSurfaceFrameState {
-        inspector.onLayoutCommitted(tree.root, layoutRevision)
-        inspector.onCursorMoved(dsglMouseX, dsglMouseY)
-        inspectorPointerCaptured = inspector.isPointerCaptured
-        if (inspectorPointerCaptured) {
-            inspector.onCapturedPointerMove(dsglMouseX, dsglMouseY, lastWidth, lastHeight)
-        }
+    private fun syncInspectorAndResolveSurfaceState(dsglMouseX: Int, dsglMouseY: Int): DomainSurfaceFrameState {
         val appPortalRenderEnabled = DomainSurfaceDebugState.isRenderEnabled(ScreenDomainSurfaces.ApplicationPortal)
         val systemPortalRenderEnabled = DomainSurfaceDebugState.isRenderEnabled(ScreenDomainSurfaces.SystemPortal)
         val appPortalInputEnabled = DomainSurfaceDebugState.isInputEnabled(ScreenDomainSurfaces.ApplicationPortal)
         val systemPortalInputEnabled = DomainSurfaceDebugState.isInputEnabled(ScreenDomainSurfaces.SystemPortal)
         val inspectorBlocks =
             systemPortalInputEnabled &&
-                (
-                    if (systemPortalHost.isDeclarativeInspectorActive()) {
-                        systemPortalHost.declarativeInspectorContainsPoint(dsglMouseX, dsglMouseY)
-                    } else {
-                        inspectorPointerCaptured || inspector.shouldConsumePointer(dsglMouseX, dsglMouseY)
-                    }
-                )
+                systemPortalHost.isDeclarativeInspectorActive() &&
+                systemPortalHost.declarativeInspectorContainsPoint(dsglMouseX, dsglMouseY)
         return DomainSurfaceFrameState(
             appPortalRenderEnabled = appPortalRenderEnabled,
             systemPortalRenderEnabled = systemPortalRenderEnabled,
@@ -920,7 +903,7 @@ abstract class DsglScreenHost(
                 return
             }
         } else {
-            if (handleKeyboardKeyUp(keyCode, keyChar, inspectorMouseX, inspectorMouseY)) return
+            if (handleKeyboardKeyUp(keyCode, keyChar)) return
         }
 
         mc.dispatchKeypresses()
@@ -944,11 +927,6 @@ abstract class DsglScreenHost(
             mc.dispatchKeypresses()
             return true
         }
-        if (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) && keyCode == Keyboard.KEY_F12 && inspector.active) {
-            inspector.toggleMode()
-            mc.dispatchKeypresses()
-            return true
-        }
         if (keyCode == Keyboard.KEY_F10) {
             val demoAnchorX = if (lastMoveX == Int.MIN_VALUE) inspectorMouseX else lastMoveX
             val demoAnchorY = if (lastMoveY == Int.MIN_VALUE) inspectorMouseY else lastMoveY
@@ -956,17 +934,10 @@ abstract class DsglScreenHost(
             mc.dispatchKeypresses()
             return true
         }
-        if (keyCode == Keyboard.KEY_ESCAPE && inspector.cancelPickMode()) {
-            logInspectorInput("escape cancelled inspector pick mode")
-            mc.dispatchKeypresses()
-            return true
-        }
         when (
             dispatchDomainKeyDown(
                 keyCode = keyCode,
                 keyChar = keyChar,
-                inspectorMouseX = inspectorMouseX,
-                inspectorMouseY = inspectorMouseY,
             )
         ) {
             DomainKeyDispatchResult.HigherSurfaceConsumed -> {
@@ -984,31 +955,11 @@ abstract class DsglScreenHost(
         ApplicationRootHandled,
     }
 
-    private fun handleKeyboardKeyUp(
-        keyCode: Int,
-        keyChar: Char,
-        inspectorMouseX: Int,
-        inspectorMouseY: Int,
-    ): Boolean {
-        val keyboardBlocked =
-            inspector.active &&
-                !systemPortalHost.isDeclarativeInspectorActive() &&
-                (
-                    inspector.shouldConsumeKeyboard(inspectorMouseX, inspectorMouseY) ||
-                        inspector.mode == InspectorMode.Locked
-                )
-        if (keyboardBlocked) {
-            pressedKeys.remove(keyCode)
-            logInspectorInput("keyboard up consumed keyCode=$keyCode")
-            mc.dispatchKeypresses()
-            return true
-        }
+    private fun handleKeyboardKeyUp(keyCode: Int, keyChar: Char): Boolean {
         when (
             dispatchDomainKeyUp(
                 keyCode = keyCode,
                 keyChar = keyChar,
-                inspectorMouseX = inspectorMouseX,
-                inspectorMouseY = inspectorMouseY,
             )
         ) {
             DomainKeyDispatchResult.HigherSurfaceConsumed -> {
@@ -1074,7 +1025,6 @@ abstract class DsglScreenHost(
         )
 
     private fun syncMouseInputFrame(tree: DomTree, inputEvent: MouseInputEvent) {
-        inspector.onCursorMoved(inputEvent.mouseX, inputEvent.mouseY)
         applicationPortalHost.syncPortalFrame(
             measureContext = adapter,
             viewportWidth = lastWidth,
@@ -1093,7 +1043,6 @@ abstract class DsglScreenHost(
         runSurfaceInputFrame(systemPortalHost)
         runSurfaceInputFrame(debugDomainRootHost)
         runSurfaceInputFrame(debugDomainPortalHost)
-        inspectorPointerCaptured = inspector.isPointerCaptured
         systemPortalHost.syncFrame(
             inspectedRoot = tree.root,
             inspectedLayoutRevision = layoutRevision,
@@ -1396,12 +1345,7 @@ abstract class DsglScreenHost(
         lastMouseY = inputEvent.mouseY
     }
 
-    private fun dispatchDomainKeyDown(
-        keyCode: Int,
-        keyChar: Char,
-        inspectorMouseX: Int,
-        inspectorMouseY: Int,
-    ): DomainKeyDispatchResult {
+    private fun dispatchDomainKeyDown(keyCode: Int, keyChar: Char): DomainKeyDispatchResult {
         val consumedBy =
             domainOrchestrator.firstInputConsumer(
                 canConsume = { surface ->
@@ -1413,8 +1357,6 @@ abstract class DsglScreenHost(
                             consumeSystemPortalKeyDown(
                                 keyCode = keyCode,
                                 keyChar = keyChar,
-                                inspectorMouseX = inspectorMouseX,
-                                inspectorMouseY = inspectorMouseY,
                             )
 
                         ScreenDomainSurfaces.ApplicationPortal -> consumeApplicationPortalKeyDown(keyCode, keyChar)
@@ -1435,12 +1377,7 @@ abstract class DsglScreenHost(
         }
     }
 
-    private fun dispatchDomainKeyUp(
-        keyCode: Int,
-        keyChar: Char,
-        inspectorMouseX: Int,
-        inspectorMouseY: Int,
-    ): DomainKeyDispatchResult {
+    private fun dispatchDomainKeyUp(keyCode: Int, keyChar: Char): DomainKeyDispatchResult {
         val consumedBy =
             domainOrchestrator.firstInputConsumer(
                 canConsume = { surface ->
@@ -1452,8 +1389,6 @@ abstract class DsglScreenHost(
                             consumeSystemPortalKeyUp(
                                 keyCode = keyCode,
                                 keyChar = keyChar,
-                                inspectorMouseX = inspectorMouseX,
-                                inspectorMouseY = inspectorMouseY,
                             )
 
                         ScreenDomainSurfaces.ApplicationPortal -> consumeApplicationPortalKeyUp(keyCode, keyChar)
@@ -1520,53 +1455,21 @@ abstract class DsglScreenHost(
         EventBus.post(upEvent)
     }
 
-    private fun consumeSystemPortalKeyDown(
-        keyCode: Int,
-        keyChar: Char,
-        inspectorMouseX: Int,
-        inspectorMouseY: Int,
-    ): Boolean {
+    private fun consumeSystemPortalKeyDown(keyCode: Int, keyChar: Char): Boolean {
         if (systemPortalHost.handlePortalKeyDown(keyCode, keyChar)) {
             return true
         }
         if (systemPortalHost.handleKeyDown(keyCode, keyChar)) {
             return true
         }
-        val keyboardBlocked =
-            inspector.active &&
-                !systemPortalHost.isDeclarativeInspectorActive() &&
-                (
-                    inspector.shouldConsumeKeyboard(inspectorMouseX, inspectorMouseY) ||
-                        inspector.mode == InspectorMode.Locked
-                )
-        if (keyboardBlocked) {
-            logInspectorInput("keyboard down consumed keyCode=$keyCode")
-            return true
-        }
         return false
     }
 
-    private fun consumeSystemPortalKeyUp(
-        keyCode: Int,
-        keyChar: Char,
-        inspectorMouseX: Int,
-        inspectorMouseY: Int,
-    ): Boolean {
+    private fun consumeSystemPortalKeyUp(keyCode: Int, keyChar: Char): Boolean {
         if (systemPortalHost.handlePortalKeyUp(keyCode, keyChar)) {
             return true
         }
         if (systemPortalHost.handleKeyUp(keyCode, keyChar)) {
-            return true
-        }
-        val keyboardBlocked =
-            inspector.active &&
-                !systemPortalHost.isDeclarativeInspectorActive() &&
-                (
-                    inspector.shouldConsumeKeyboard(inspectorMouseX, inspectorMouseY) ||
-                        inspector.mode == InspectorMode.Locked
-                )
-        if (keyboardBlocked) {
-            logInspectorInput("keyboard up consumed keyCode=$keyCode")
             return true
         }
         return false
@@ -1662,16 +1565,8 @@ abstract class DsglScreenHost(
             return true
         }
 
-        if (systemPortalHost.isDeclarativeInspectorActive()) {
-            return systemPortalHost.declarativeInspectorContainsPoint(mouseX, mouseY)
-        }
-        val inspectorConsumesPointer = inspector.shouldConsumePointer(mouseX, mouseY)
-        if (!inspectorConsumesPointer) return false
-        if (!buttonPressed && mouseButton != -1) {
-            inspectorPointerCaptured = false
-        }
-        logInspectorInput("pointer event consumed by inspector bounds button=$mouseButton wheel=$dWheel")
-        return true
+        if (!systemPortalHost.isDeclarativeInspectorActive()) return false
+        return systemPortalHost.declarativeInspectorContainsPoint(mouseX, mouseY)
     }
 
     private fun consumeApplicationPortalPointerEvent(
@@ -2128,11 +2023,6 @@ abstract class DsglScreenHost(
         hoverChain.clear()
     }
 
-    private fun logInspectorInput(message: String) {
-        if (!inspectorInputDebug) return
-        println("[DSGL-InspectorInput] $message")
-    }
-
     private fun tryCommitLayout(tree: DomTree, phase: String): Boolean {
         return try {
             tree.render(adapter, lastWidth, lastHeight)
@@ -2147,7 +2037,6 @@ abstract class DsglScreenHost(
                 return false
             }
             layoutRevision++
-            inspector.onLayoutCommitted(tree.root, layoutRevision)
             true
         } catch (
             @Suppress("TooGenericExceptionCaught") error: Throwable,

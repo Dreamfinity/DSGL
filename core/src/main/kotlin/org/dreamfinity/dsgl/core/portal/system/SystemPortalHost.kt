@@ -15,11 +15,8 @@ import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.hooks.DomainHookRenderBuild
 import org.dreamfinity.dsgl.core.hooks.HookOwner
 import org.dreamfinity.dsgl.core.inspector.InspectorController
-import org.dreamfinity.dsgl.core.inspector.InspectorPanelState
 import org.dreamfinity.dsgl.core.inspector.declarative.DeclarativeInspectorPortalEntry
 import org.dreamfinity.dsgl.core.inspector.declarative.InspectorHighlightOverlayEntry
-import org.dreamfinity.dsgl.core.inspector.inspectorFloatingPanelStyle
-import org.dreamfinity.dsgl.core.inspector.internal.SystemInspectorPortalNode
 import org.dreamfinity.dsgl.core.portal.DomainPortalServices
 import org.dreamfinity.dsgl.core.portal.DomainSurfaceHost
 import org.dreamfinity.dsgl.core.portal.PortalFrameContext
@@ -29,7 +26,6 @@ import org.dreamfinity.dsgl.core.portal.ScreenDomainSurface
 import org.dreamfinity.dsgl.core.portal.ScreenDomainSurfaces
 import org.dreamfinity.dsgl.core.portal.input.SurfaceDomInputRouter
 import org.dreamfinity.dsgl.core.portal.input.dispatchManualThenDomFallback
-import org.dreamfinity.dsgl.core.portal.panel.FloatingPanel
 import org.dreamfinity.dsgl.core.portal.panel.FloatingPanelStyle
 import org.dreamfinity.dsgl.core.render.RenderCommand
 import org.dreamfinity.dsgl.core.select.SelectPortalController
@@ -43,19 +39,15 @@ class SystemPortalHost(
 
     private val rootNode: SystemPortalRootNode = SystemPortalRootNode()
 
-    private val inspectorDeclarative: Boolean =
-        System.getProperty("dsgl.inspector.declarative")?.toBooleanStrictOrNull() ?: true
-    private val declarativeInspectorEntry: DeclarativeInspectorPortalEntry? =
-        if (inspectorDeclarative) DeclarativeInspectorPortalEntry(inspectorController) else null
-    private val inspectorEntry: SystemPortalEntry =
-        declarativeInspectorEntry ?: InspectorPortalEntry(inspectorController)
-    private val inspectorHighlightOverlayEntry: SystemPortalEntry? =
-        declarativeInspectorEntry?.let { InspectorHighlightOverlayEntry(inspectorController, it.viewState) }
+    private val inspectorEntry: DeclarativeInspectorPortalEntry =
+        DeclarativeInspectorPortalEntry(inspectorController)
+    private val inspectorHighlightOverlayEntry: SystemPortalEntry =
+        InspectorHighlightOverlayEntry(inspectorController, inspectorEntry.viewState)
     private val colorPickerEntry: ColorPickerPortalEntry = ColorPickerPortalEntry()
     private val colorPickerTransientEntry: SystemPortalEntry = ColorPickerTransientPortalEntry(colorPickerEntry)
     private val entryRegistry: SystemPortalEntryRegistry =
         SystemPortalEntryRegistry(
-            listOfNotNull(inspectorHighlightOverlayEntry, inspectorEntry, colorPickerEntry, colorPickerTransientEntry),
+            listOf(inspectorHighlightOverlayEntry, inspectorEntry, colorPickerEntry, colorPickerTransientEntry),
         )
     private val portalHost: PortalHost =
         PortalHost(ScreenDomainSurfaces.SystemPortal)
@@ -107,8 +99,7 @@ class SystemPortalHost(
 
     fun systemInspectorColorPickerService(): SystemColorPickerPortalService = colorPickerEntry
 
-    fun isDeclarativeInspectorActive(): Boolean =
-        inspectorEntry is DeclarativeInspectorPortalEntry && inspectorController.active
+    fun isDeclarativeInspectorActive(): Boolean = inspectorController.active
 
     fun declarativeInspectorContainsPoint(mouseX: Int, mouseY: Int): Boolean {
         if (!isDeclarativeInspectorActive()) return false
@@ -345,90 +336,6 @@ class SystemPortalHost(
             .asSequence()
             .filter { entry -> !entry.participatesInDomInput() }
             .any(handler)
-
-    private class InspectorPortalEntry(
-        private val inspectorController: InspectorController,
-    ) : SystemPortalEntry {
-        override val state: SystemPortalEntryState =
-            SystemPortalEntryState(
-                id = SystemPortalEntryId.Inspector,
-                order = 100,
-                lane = SystemPortalLane.PanelContent,
-            )
-        private val floatingPanel: FloatingPanel =
-            FloatingPanel(
-                ownerId = state.id,
-                panelState = state.panelState,
-                dragSession = state.dragSession,
-            )
-        override val node: SystemInspectorPortalNode =
-            SystemInspectorPortalNode(
-                controller = inspectorController,
-                floatingPanel = floatingPanel,
-            )
-        private var viewportWidth: Int = 1
-        private var viewportHeight: Int = 1
-
-        override fun participatesInDomInput(): Boolean = true
-
-        override fun onInputFrame(viewportWidth: Int, viewportHeight: Int) {
-            this.viewportWidth = viewportWidth.coerceAtLeast(1)
-            this.viewportHeight = viewportHeight.coerceAtLeast(1)
-        }
-
-        override fun sync(frame: SystemPortalFrameContext) {
-            node.syncInputBounds(viewportWidth, viewportHeight)
-            node.bindInspectedTree(frame.inspectedRoot, frame.inspectedLayoutRevision)
-            node.updateCursor(frame.cursorX, frame.cursorY, frame.inspectorPointerCaptured)
-            frame.inspectedRoot?.let { root ->
-                inspectorController.onLayoutCommitted(root, frame.inspectedLayoutRevision)
-            }
-            state.active = inspectorController.active
-            inspectorController.setFloatingPanelAuthorityEnabled(state.active)
-            if (!state.active) {
-                state.panelState.hide()
-                state.dragSession.end()
-                floatingPanel.syncPanelRect(null)
-                inspectorController.onFloatingPanelPointerCaptureChanged(false)
-                return
-            }
-            if (inspectorController.panelState == InspectorPanelState.Expanded) {
-                floatingPanel.configure(
-                    title = "Inspector",
-                    draggable = true,
-                    resizable = true,
-                    minWidth = 240,
-                    minHeight = 160,
-                    style = inspectorFloatingPanelStyle(),
-                    onClose = inspectorController::onPanelMinimizeTogglePressed,
-                )
-                val panelRect = inspectorController.floatingExpandedPanelRect()
-                if (panelRect != null) {
-                    inspectorController.onFloatingPanelRectChanged(panelRect, viewportWidth, viewportHeight)
-                    floatingPanel.syncPanelRect(inspectorController.floatingExpandedPanelRect())
-                } else {
-                    state.panelState.show()
-                    floatingPanel.syncPanelRect(state.panelState.currentRectOrNull())
-                }
-                val dragUpdatedByDomInput = node.consumeFloatingPanelDomDragUpdate()
-                if (!dragUpdatedByDomInput) {
-                    floatingPanel.handleMouseMove(
-                        mouseX = frame.cursorX,
-                        mouseY = frame.cursorY,
-                        viewportWidth = viewportWidth,
-                        viewportHeight = viewportHeight,
-                    ) { rect ->
-                        inspectorController.onFloatingPanelRectChanged(rect, viewportWidth, viewportHeight)
-                    }
-                }
-            } else {
-                state.panelState.hide()
-                state.dragSession.end()
-                floatingPanel.syncPanelRect(null)
-                inspectorController.onFloatingPanelPointerCaptureChanged(false)
-            }
-        }
-    }
 
     private class ColorPickerPortalEntry :
         SystemPortalEntry,

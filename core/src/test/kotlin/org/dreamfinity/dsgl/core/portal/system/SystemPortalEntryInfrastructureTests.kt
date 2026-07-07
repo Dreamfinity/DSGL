@@ -10,8 +10,6 @@ import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.portal.panel.FloatingPanelDragSession
 import org.dreamfinity.dsgl.core.portal.panel.FloatingPanelDragType
 import org.dreamfinity.dsgl.core.portal.panel.FloatingPanelState
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,28 +19,12 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class SystemPortalEntryInfrastructureTests {
-    private val previousDeclarativeInspectorFlag: String? = System.getProperty("dsgl.inspector.declarative")
-
-    @BeforeTest
-    fun forceImperativeInspectorPath() {
-        System.setProperty("dsgl.inspector.declarative", "false")
-    }
-
-    @AfterTest
-    fun restoreDeclarativeInspectorFlag() {
-        val previous = previousDeclarativeInspectorFlag
-        if (previous == null) {
-            System.clearProperty("dsgl.inspector.declarative")
-        } else {
-            System.setProperty("dsgl.inspector.declarative", previous)
-        }
-    }
-
     @Test
     fun `system portal host exposes explicit persistent entries`() {
         val host = SystemPortalHost(InspectorController())
         assertEquals(
             listOf(
+                SystemPortalEntryId.InspectorHighlight,
                 SystemPortalEntryId.Inspector,
                 SystemPortalEntryId.ColorPickerPopup,
                 SystemPortalEntryId.ColorPickerTransient,
@@ -51,6 +33,7 @@ class SystemPortalEntryInfrastructureTests {
         )
         assertEquals(
             listOf(
+                "system.InspectorHighlight",
                 "system.Inspector",
                 "system.ColorPickerPopup",
                 "system.ColorPickerTransient",
@@ -74,7 +57,7 @@ class SystemPortalEntryInfrastructureTests {
         val firstNode = host.debugEntryNode(SystemPortalEntryId.Inspector) ?: error("node missing")
         assertTrue(host.debugMountedEntryIds().contains(SystemPortalEntryId.Inspector))
         assertTrue(firstState.active)
-        assertEquals(listOf("system.Inspector"), host.debugActivePortalEntryIds())
+        assertEquals(listOf("system.InspectorHighlight", "system.Inspector"), host.debugActivePortalEntryIds())
 
         host.syncFrame(root, inspectedLayoutRevision = 3L, cursorX = 22, cursorY = 20, inspectorPointerCaptured = false)
         val secondState = host.debugEntryState(SystemPortalEntryId.Inspector) ?: error("state missing")
@@ -151,11 +134,15 @@ class SystemPortalEntryInfrastructureTests {
                 inspectorPointerCaptured = false,
             )
             assertEquals(
-                listOf(SystemPortalEntryId.Inspector, SystemPortalEntryId.ColorPickerPopup),
+                listOf(
+                    SystemPortalEntryId.InspectorHighlight,
+                    SystemPortalEntryId.Inspector,
+                    SystemPortalEntryId.ColorPickerPopup,
+                ),
                 host.debugMountedEntryIds(),
             )
             assertEquals(
-                listOf("system.Inspector", "system.ColorPickerPopup"),
+                listOf("system.InspectorHighlight", "system.Inspector", "system.ColorPickerPopup"),
                 host.debugActivePortalEntryIds(),
             )
         } finally {

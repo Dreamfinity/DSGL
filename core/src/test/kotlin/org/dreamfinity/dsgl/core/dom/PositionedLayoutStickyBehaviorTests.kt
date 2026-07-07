@@ -9,7 +9,6 @@ import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.event.MouseClickEvent
 import org.dreamfinity.dsgl.core.event.collectHoverChain
 import org.dreamfinity.dsgl.core.event.dispatchClick
-import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.portal.input.SurfaceDomInputRouter
 import org.dreamfinity.dsgl.core.render.RenderCommand
 import org.dreamfinity.dsgl.core.style.Display
@@ -714,61 +713,6 @@ class PositionedLayoutStickyBehaviorTests {
         val rect = visibleRect(sticky)
         assertTrue(dispatchClick(root, MouseClickEvent(rect.x + 4, rect.y + 4, MouseButton.LEFT)))
         assertEquals(1, clicks)
-
-        val inspector = InspectorController().also { it.toggle() }
-        inspector.onLayoutCommitted(root, 302L)
-        inspector.onNativeDomExpandedPanelRect(Rect(280, 20, 320, 220), 800, 600)
-        inspector.onCursorMoved(rect.x + 5, rect.y + 5)
-        inspector.buildDomSnapshot(800, 600)
-
-        assertEquals(sticky.key?.toString(), inspector.hoveredKey)
-        val highlight = inspector.portalHoveredHighlight()
-        assertNotNull(highlight)
-        assertEquals(rect, highlight.borderRect)
-    }
-
-    @Test
-    fun `inspector picks and highlights sticky at final used geometry`() {
-        val root =
-            ContainerNode(key = "sticky-inspector-root").apply {
-                overflowY = Overflow.Scroll
-            }
-        val sticky =
-            ButtonNode("sticky", key = "sticky-inspector-node").apply {
-                width = 100
-                height = 20
-                inlineStyleDeclarations =
-                    styleDeclarations(
-                        StyleProperty.POSITION to "sticky",
-                        StyleProperty.TOP to "0px",
-                    )
-            }
-        val filler =
-            ContainerNode(key = "sticky-inspector-filler").apply {
-                width = 40
-                height = 240
-            }
-        sticky.applyParent(root)
-        filler.applyParent(root)
-
-        val tree = DomTree(root)
-        tree.render(ctx, 200, 100)
-        root.setScrollOffsets(0, 60)
-        tree.render(ctx, 200, 100)
-
-        val inspector = InspectorController().also { it.toggle() }
-        inspector.onLayoutCommitted(root, 301L)
-        inspector.onNativeDomExpandedPanelRect(Rect(260, 20, 320, 220), 800, 600)
-
-        val geometry = UsedInteractionGeometryResolver.resolveNodeGeometry(sticky)
-        val visibleRect = geometry.visibleBorderRect ?: geometry.usedBorderRect
-        inspector.onCursorMoved(visibleRect.x + 70, visibleRect.y + 3)
-        inspector.buildDomSnapshot(800, 600)
-
-        assertEquals(sticky.key?.toString(), inspector.hoveredKey)
-        val highlight = inspector.portalHoveredHighlight()
-        assertNotNull(highlight)
-        assertEquals(visibleRect, highlight.borderRect)
     }
 
     @Test

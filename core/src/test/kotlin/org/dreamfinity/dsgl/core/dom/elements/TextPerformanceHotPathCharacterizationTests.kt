@@ -8,7 +8,6 @@ import org.dreamfinity.dsgl.core.dom.elements.support.TextLayoutEngine
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.event.collectHoverChain
 import org.dreamfinity.dsgl.core.font.FontRegistry
-import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.render.RenderCommand
 import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
@@ -563,11 +562,6 @@ class TextPerformanceHotPathCharacterizationTests {
         val py = geometry.usedBorderRect.y + 2
         val hoverChain = collectHoverChain(root, px, py)
         assertEquals(text.key, hoverChain.lastOrNull()?.key)
-
-        val inspector = InspectorController().also { it.toggle() }
-        inspector.onLayoutCommitted(root, 1L)
-        inspector.onCursorMoved(px, py)
-        assertEquals(text.key?.toString(), inspector.hoveredKey)
     }
 
     private data class ProfileSnapshot(

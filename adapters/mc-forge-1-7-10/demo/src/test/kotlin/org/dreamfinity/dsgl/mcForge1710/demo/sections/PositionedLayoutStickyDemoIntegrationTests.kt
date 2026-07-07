@@ -6,13 +6,10 @@ import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
 import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.event.collectHoverChain
-import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.render.RenderCommand
 import org.dreamfinity.dsgl.core.style.StyleEngine
 import org.dreamfinity.dsgl.mcForge1710.demo.ShowcaseWindow
 import org.dreamfinity.dsgl.mcForge1710.demo.support.DemoSection
-import java.lang.reflect.Field
-import java.lang.reflect.Method
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -116,37 +113,6 @@ class PositionedLayoutStickyDemoIntegrationTests {
         assertEquals(xyTarget, collectHoverChain(fixture.tree.root, xyPoint.first, xyPoint.second).lastOrNull())
     }
 
-    @Test
-    fun `sticky showcase inspector uses same pick and highlight geometry`() {
-        val fixture = renderFixture()
-        scrollMainSectionToSticky(fixture)
-
-        val xyTarget = requireNode(fixture.tree.root, "positioned.sticky.xy.target")
-        val xyRect = transformedRect(xyTarget)
-        val xyPoint = findPointInsideTarget(fixture.tree.root, xyTarget, xyRect)
-        assertNotNull(xyPoint, "Expected a point that resolves to sticky x+y target before inspector probe")
-
-        val expectedPicked = collectHoverChain(fixture.tree.root, xyPoint.first, xyPoint.second).lastOrNull()
-        assertNotNull(expectedPicked)
-
-        val inspector = InspectorController().also { it.toggle() }
-        inspector.onLayoutCommitted(fixture.tree.root, 1L)
-        invokeInspectorInternalByName(
-            inspector,
-            "onNativeDomExpandedPanelRect",
-            Rect(700, 30, 280, 260),
-            width,
-            height,
-        )
-        inspector.onCursorMoved(xyPoint.first, xyPoint.second)
-        invokeInspectorInternalByName(inspector, "buildDomSnapshot", width, height)
-
-        assertEquals(expectedPicked.key?.toString(), inspector.hoveredKey)
-
-        val highlightRect = inspectorHoveredBorderRect(inspector)
-        assertEquals(transformedRect(expectedPicked), highlightRect)
-    }
-
     private data class Fixture(
         val window: ShowcaseWindow,
         val tree: DomTree,
@@ -247,43 +213,5 @@ class PositionedLayoutStickyDemoIntegrationTests {
         val noOverlapX = a.x + a.width <= b.x || b.x + b.width <= a.x
         val noOverlapY = a.y + a.height <= b.y || b.y + b.height <= a.y
         return !noOverlapX && !noOverlapY
-    }
-
-    private fun inspectorHoveredBorderRect(inspector: InspectorController): Rect? {
-        val highlightMethod = findMethodByNameAndArity(inspector.javaClass, "portalHoveredHighlight", 0)
-        highlightMethod.isAccessible = true
-        val snapshot = highlightMethod.invoke(inspector) ?: return null
-        val borderRectField = findField(snapshot.javaClass, "borderRect")
-        borderRectField.isAccessible = true
-        return borderRectField.get(snapshot) as? Rect
-    }
-
-    private fun invokeInspectorInternalByName(inspector: InspectorController, methodName: String, vararg args: Any?): Any? {
-        val method = findMethodByNameAndArity(inspector.javaClass, methodName, args.size)
-        method.isAccessible = true
-        return method.invoke(inspector, *args)
-    }
-
-    private fun findField(clazz: Class<*>, fieldName: String): Field {
-        var current: Class<*>? = clazz
-        while (current != null) {
-            val field = current.declaredFields.firstOrNull { it.name == fieldName }
-            if (field != null) return field
-            current = current.superclass
-        }
-        error("Field '$fieldName' not found on ${clazz.name}")
-    }
-
-    private fun findMethodByNameAndArity(clazz: Class<*>, methodName: String, arity: Int): Method {
-        var current: Class<*>? = clazz
-        while (current != null) {
-            val method =
-                current.declaredMethods.firstOrNull {
-                    (it.name == methodName || it.name.startsWith("$methodName$")) && it.parameterCount == arity
-                }
-            if (method != null) return method
-            current = current.superclass
-        }
-        error("Method '$methodName/$arity' not found on ${clazz.name}")
     }
 }

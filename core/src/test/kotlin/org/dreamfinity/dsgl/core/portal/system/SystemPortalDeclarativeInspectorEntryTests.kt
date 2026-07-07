@@ -1,22 +1,13 @@
 package org.dreamfinity.dsgl.core.portal.system
 
 import org.dreamfinity.dsgl.core.inspector.InspectorController
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SystemPortalDeclarativeInspectorEntryTests {
-    private val previousFlag: String? = System.getProperty(FLAG)
-
-    @AfterTest
-    fun restoreFlag() {
-        if (previousFlag == null) System.clearProperty(FLAG) else System.setProperty(FLAG, previousFlag)
-    }
-
     @Test
-    fun `declarative inspector is reported active only when the flag is on and the inspector is active`() {
-        System.setProperty(FLAG, "true")
+    fun `the inspector is reported active only while the inspector is active`() {
         val controller = InspectorController()
         val host = SystemPortalHost(controller)
 
@@ -26,18 +17,7 @@ class SystemPortalDeclarativeInspectorEntryTests {
     }
 
     @Test
-    fun `the imperative inspector path is never reported as declarative`() {
-        System.setProperty(FLAG, "false")
-        val controller = InspectorController()
-        val host = SystemPortalHost(controller)
-        controller.toggle()
-
-        assertFalse(host.isDeclarativeInspectorActive())
-    }
-
-    @Test
-    fun `declarative inspector consumes points inside its panel and lets points outside fall through`() {
-        System.setProperty(FLAG, "true")
+    fun `the inspector consumes points inside its panel and lets points outside fall through`() {
         val controller = InspectorController()
         val host = SystemPortalHost(controller)
         controller.toggle()
@@ -55,8 +35,6 @@ class SystemPortalDeclarativeInspectorEntryTests {
     }
 
     private companion object {
-        private const val FLAG: String = "dsgl.inspector.declarative"
-
         private const val VIEWPORT_W: Int = 800
         private const val VIEWPORT_H: Int = 600
         private const val INSIDE_X: Int = 100
