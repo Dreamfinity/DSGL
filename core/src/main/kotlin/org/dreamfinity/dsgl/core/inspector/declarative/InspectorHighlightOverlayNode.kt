@@ -7,10 +7,14 @@ import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.inspector.InspectorNodeBoxes
 import org.dreamfinity.dsgl.core.render.RenderCommand
 
-/** Selected element box model (full highlight) plus the hovered element (lighter highlight). */
+/**
+ * Selected element box model (full highlight), the hovered element (lighter highlight), and the selected
+ * component's owned region ([component], a single union rect used when the Components tab is active).
+ */
 internal class InspectorHighlightBoxes(
     val selected: InspectorNodeBoxes?,
     val hovered: InspectorNodeBoxes?,
+    val component: Rect? = null,
 )
 
 /**
@@ -52,6 +56,12 @@ internal class InspectorHighlightOverlayNode(
 private fun emitHighlight(boxes: InspectorHighlightBoxes, out: MutableList<RenderCommand>) {
     boxes.selected?.let { emitSelected(it, out) }
     boxes.hovered?.let { emitHovered(it, out) }
+    boxes.component?.let { emitComponent(it, out) }
+}
+
+private fun emitComponent(rect: Rect, out: MutableList<RenderCommand>) {
+    emitFill(out, rect, COMPONENT_FILL)
+    emitOutline(out, rect, COMPONENT_OUTLINE)
 }
 
 private fun emitSelected(boxes: InspectorNodeBoxes, out: MutableList<RenderCommand>) {
@@ -89,6 +99,7 @@ private fun highlightSignature(boxes: InspectorHighlightBoxes): Long {
     var result = 1L
     result = SIGNATURE_PRIME * result + (boxes.selected?.let(::boxesSignature) ?: 0L)
     result = SIGNATURE_PRIME * result + (boxes.hovered?.let(::boxesSignature) ?: 0L)
+    result = SIGNATURE_PRIME * result + (boxes.component?.let(::rectSignature) ?: 0L)
     return result
 }
 
@@ -123,3 +134,5 @@ private const val CONTENT_OUTLINE: Int = 0x994285F4.toInt()
 private const val PARENT_OUTLINE: Int = 0x66FF5252
 private const val HOVER_FILL: Int = 0x3A47A0FF
 private const val HOVER_OUTLINE: Int = 0xCC47A0FF.toInt()
+private const val COMPONENT_FILL: Int = 0x338E7BFF
+private const val COMPONENT_OUTLINE: Int = 0xDD8E7BFF.toInt()

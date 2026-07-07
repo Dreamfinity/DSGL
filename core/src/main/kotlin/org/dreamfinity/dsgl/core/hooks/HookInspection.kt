@@ -15,6 +15,7 @@ internal data class ComponentSnapshot(
     val label: String,
     val depth: Int,
     val hooks: List<HookCellSnapshot>,
+    val instanceId: ComponentInstanceId? = null,
 )
 
 internal data class ComponentTreeSnapshot(

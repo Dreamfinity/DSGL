@@ -844,6 +844,7 @@ internal class ComponentHookRuntime {
                         context.inspectionEntries().map { (hookPath, entry) ->
                             hookCellSnapshot(hookPath.toString(), entry)
                         },
+                    instanceId = context.componentId,
                 )
             }
         return buildComponentTreeSnapshot(components)

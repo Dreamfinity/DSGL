@@ -12,6 +12,8 @@ import org.dreamfinity.dsgl.core.event.KeyCodes
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.event.collectHoverChain
 import org.dreamfinity.dsgl.core.font.FontRegistry
+import org.dreamfinity.dsgl.core.hooks.ComponentInstanceId
+import org.dreamfinity.dsgl.core.hooks.ComponentSnapshot
 import org.dreamfinity.dsgl.core.hooks.DomainHookRenderBuild
 import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.inspector.InspectorPanelState
@@ -251,7 +253,7 @@ internal class DeclarativeInspectorPortalEntry(
             }
         val paths = visibleTreeRows(root, viewState.expandedPaths).map { it.path }
         val next = stepSelection(paths, viewState.selectedPath, delta) ?: return false
-        viewState.selectedPath = next
+        selectElementAndSyncComponent(scene, viewState, next)
         pendingScrollToSelection = true
         return true
     }
@@ -268,10 +270,46 @@ internal fun performInspectorPick(
     val path = pathFromNode(root, target) ?: return false
     viewState.expandedPaths = viewState.expandedPaths + ancestorPathsToReveal(path)
     viewState.selectedPath = path
-    viewState.selectedComponentPath = target.ownerComponent?.debugPath()
+    syncComponentSelection(scene, viewState, target.ownerComponent)
     viewState.hoveredPath = null
     viewState.pickActive = false
     return true
+}
+
+internal fun selectElementAndSyncComponent(scene: InspectorScene, viewState: InspectorViewState, path: String) {
+    viewState.selectedPath = path
+    val owner =
+        scene.root
+            ?.let { resolveNodeByPath(it, path) }
+            ?.ownerComponent
+    syncComponentSelection(scene, viewState, owner)
+}
+
+private fun syncComponentSelection(scene: InspectorScene, viewState: InspectorViewState, owner: ComponentInstanceId?) {
+    viewState.selectComponent(owner?.debugPath(), owner)
+    val path = owner?.debugPath() ?: return
+    val components =
+        scene.hookRuntime
+            ?.inspectComponentTree()
+            ?.components ?: return
+    val ancestors = ancestorComponentPaths(components, path)
+    if (ancestors.isNotEmpty()) {
+        viewState.componentExpandedPaths = viewState.componentExpandedPaths + ancestors
+    }
+}
+
+internal fun revealComponentInElements(
+    scene: InspectorScene,
+    viewState: InspectorViewState,
+    component: ComponentSnapshot,
+) {
+    val root = scene.root ?: return
+    val id = component.instanceId ?: return
+    val node = primaryOwnedNode(root, id) ?: return
+    val path = pathFromNode(root, node) ?: return
+    viewState.expandedPaths = viewState.expandedPaths + ancestorPathsToReveal(path)
+    viewState.selectedPath = path
+    viewState.activeTab = InspectorTab.Elements
 }
 
 internal fun hoveredPathAt(scene: InspectorScene, mouseX: Int, mouseY: Int): String? {

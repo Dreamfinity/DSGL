@@ -3,7 +3,6 @@ package org.dreamfinity.dsgl.core.inspector.declarative
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.div
-import org.dreamfinity.dsgl.core.hooks.useState
 import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.StyleProperty
@@ -14,7 +13,7 @@ internal fun UiScope.declarativeInspectorShell(
     layout: InspectorLayoutState,
     onOpenColorPicker: (StyleProperty) -> Unit,
 ) {
-    var activeTab by useState(InspectorTab.Elements)
+    val activeTab = viewState.activeTab
     div({
         key = INSPECTOR_TAB_BAR_KEY
         style = {
@@ -30,7 +29,7 @@ internal fun UiScope.declarativeInspectorShell(
             if (!next) viewState.hoveredPath = null
         }
         InspectorTab.entries.forEach { tab ->
-            inspectorTabButton(tab, selected = tab == activeTab) { activeTab = tab }
+            inspectorTabButton(tab, selected = tab == activeTab) { viewState.activeTab = tab }
         }
     }
     div({
@@ -49,7 +48,7 @@ internal fun UiScope.declarativeInspectorShell(
                     scene = scene,
                     selectedPath = viewState.selectedPath,
                     expandedPaths = viewState.expandedPaths,
-                    onSelect = { viewState.selectedPath = it },
+                    onSelect = { selectElementAndSyncComponent(scene, viewState, it) },
                     onToggle = { viewState.toggleExpanded(it) },
                     onHover = { viewState.hoveredPath = it },
                     onOpenColorPicker = onOpenColorPicker,
@@ -59,7 +58,10 @@ internal fun UiScope.declarativeInspectorShell(
                 inspectorComponentsPanel(
                     scene = scene,
                     selectedComponentPath = viewState.selectedComponentPath,
-                    onSelectComponent = { viewState.selectedComponentPath = it },
+                    expandedComponentPaths = viewState.componentExpandedPaths,
+                    onSelectComponent = { viewState.selectComponent(it.path, it.instanceId) },
+                    onToggleComponent = { viewState.toggleComponentExpanded(it) },
+                    onRevealElements = { revealComponentInElements(scene, viewState, it) },
                 )
             InspectorTab.Profiler ->
                 inspectorProfilerPanel(scene)

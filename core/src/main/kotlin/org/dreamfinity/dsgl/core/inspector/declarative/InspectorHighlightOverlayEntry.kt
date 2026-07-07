@@ -41,10 +41,13 @@ internal class InspectorHighlightOverlayEntry(
 
     private fun resolveHighlight(): InspectorHighlightBoxes? {
         val root = inspectedRoot ?: return null
-        val selected = boxesForPath(root, viewState.selectedPath)
+        val componentsTab = viewState.activeTab == InspectorTab.Components
+        val selected = if (componentsTab) null else boxesForPath(root, viewState.selectedPath)
         val hovered = boxesForPath(root, viewState.hoveredPath)
-        if (selected == null && hovered == null) return null
-        return InspectorHighlightBoxes(selected, hovered)
+        val component =
+            if (componentsTab) viewState.selectedComponentId?.let { componentOwnedUnionRect(root, it) } else null
+        if (selected == null && hovered == null && component == null) return null
+        return InspectorHighlightBoxes(selected = selected, hovered = hovered, component = component)
     }
 
     private fun boxesForPath(root: DOMNode, path: String?): InspectorNodeBoxes? =

@@ -1,9 +1,12 @@
 package org.dreamfinity.dsgl.core.inspector.declarative
 
 import org.dreamfinity.dsgl.core.dom.DOMNode
+import org.dreamfinity.dsgl.core.dom.applyParent
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
 import org.dreamfinity.dsgl.core.dom.elements.TextNode
+import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
+import org.dreamfinity.dsgl.core.event.EventBus
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.event.MouseClickEvent
 import org.dreamfinity.dsgl.core.event.dispatchClick
@@ -22,6 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class InspectorComponentsPanelTests {
     private val ctx =
@@ -118,6 +122,138 @@ class InspectorComponentsPanelTests {
         build.tree.render(ctx, VIEWPORT, VIEWPORT)
 
         assertNotNull(findNode(build.root, "dsgl-inspector-component-hooks-empty"))
+    }
+
+    @Test
+    fun `the component tree collapses and re-expands via the root twisty`() {
+        val scene = InspectorScene().apply { hookRuntime = runtimeWithCounter() }
+        val harness = buildPanel(scene)
+        val build = harness.build
+        val counter =
+            scene.hookRuntime!!
+                .inspectComponentTree()
+                .components
+                .first { it.depth == 1 }
+
+        openComponentsTab(build)
+        assertNotNull(findNode(build.root, "comp-row:${counter.path}"))
+
+        collapseExpandRoot(build)
+        assertNull(findNode(build.root, "comp-row:${counter.path}"))
+
+        collapseExpandRoot(build)
+        assertNotNull(findNode(build.root, "comp-row:${counter.path}"))
+    }
+
+    @Test
+    fun `selecting a component row records its path and live id`() {
+        val scene = InspectorScene().apply { hookRuntime = runtimeWithCounter() }
+        val harness = buildPanel(scene)
+        val build = harness.build
+        val counter =
+            scene.hookRuntime!!
+                .inspectComponentTree()
+                .components
+                .first { it.depth == 1 }
+
+        openComponentsTab(build)
+        clickElement(build, "comp-lbl:${counter.path}")
+
+        assertEquals(counter.path, harness.viewState.selectedComponentPath)
+        assertEquals(counter.instanceId, harness.viewState.selectedComponentId)
+    }
+
+    @Test
+    fun `revealing a component selects its owned node and switches to the elements tab`() {
+        val runtime = runtimeWithCounter()
+        val counter =
+            runtime
+                .inspectComponentTree()
+                .components
+                .first { it.depth == 1 }
+        val appRoot = ContainerNode(stackLayout = false, key = "app-root").apply { bounds = Rect(0, 0, 100, 100) }
+        ContainerNode(stackLayout = false, key = "owned")
+            .apply {
+                bounds = Rect(10, 10, 20, 20)
+                ownerComponent = counter.instanceId
+            }.applyParent(appRoot)
+        val scene =
+            InspectorScene().apply {
+                hookRuntime = runtime
+                root = appRoot
+            }
+        val harness = buildPanel(scene)
+        val build = harness.build
+
+        openComponentsTab(build)
+        harness.viewState.selectComponent(counter.path, counter.instanceId)
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        clickButton(build, "dsgl-inspector-component-reveal")
+
+        assertEquals(InspectorTab.Elements, harness.viewState.activeTab)
+        assertEquals("0", harness.viewState.selectedPath)
+    }
+
+    @Test
+    fun `selecting an element follows its owning component and expands that component's ancestors`() {
+        val runtime = runtimeWithNestedComponent()
+        val inner =
+            runtime
+                .inspectComponentTree()
+                .components
+                .first { it.depth == 2 }
+        val appRoot = ContainerNode(stackLayout = false, key = "app-root").apply { bounds = Rect(0, 0, 100, 100) }
+        ContainerNode(stackLayout = false, key = "owned")
+            .apply {
+                bounds = Rect(5, 5, 10, 10)
+                ownerComponent = inner.instanceId
+            }.applyParent(appRoot)
+        val scene =
+            InspectorScene().apply {
+                hookRuntime = runtime
+                root = appRoot
+            }
+        val viewState = InspectorViewState()
+
+        selectElementAndSyncComponent(scene, viewState, "0")
+
+        assertEquals(inner.path, viewState.selectedComponentPath)
+        assertEquals(inner.instanceId, viewState.selectedComponentId)
+        assertTrue(viewState.componentExpandedPaths.contains(inner.parentPath))
+    }
+
+    private fun runtimeWithNestedComponent(): ComponentHookRuntime {
+        val runtime = ComponentHookRuntime()
+        val owner = Any()
+        runtime.beginRender(owner, HookRenderSessionMode.Normal)
+        try {
+            runtime.withComponentInstance("outer", key = "o") {
+                runtime.withComponentInstance("inner", key = "i") {
+                    runtime.resolveNamedEntry(HookEntryKind.State, "x") { 1 }
+                }
+            }
+        } finally {
+            runtime.endRender()
+        }
+        return runtime
+    }
+
+    private fun collapseExpandRoot(build: DomainHookRenderBuild) {
+        clickButton(build, "comp-exp:root")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+    }
+
+    private fun clickElement(build: DomainHookRenderBuild, key: String) {
+        val node = findNode(build.root, key) ?: error("node $key missing")
+        val rect = node.bounds
+        EventBus.post(
+            MouseClickEvent(rect.x + rect.width / 2, rect.y + rect.height / 2, MouseButton.LEFT).apply {
+                target = node
+            },
+        )
     }
 
     private fun frameWithOwner(owner: HookOwner?): SystemPortalFrameContext =

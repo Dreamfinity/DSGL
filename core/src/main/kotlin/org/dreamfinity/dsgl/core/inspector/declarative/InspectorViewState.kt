@@ -1,7 +1,18 @@
 package org.dreamfinity.dsgl.core.inspector.declarative
 
+import org.dreamfinity.dsgl.core.hooks.ComponentInstanceId
+
 internal class InspectorViewState {
     var onChanged: (() -> Unit)? = null
+
+    var activeTab: InspectorTab = InspectorTab.Elements
+        set(value) {
+            if (value != field) {
+                field = value
+                hoveredPath = null
+                onChanged?.invoke()
+            }
+        }
 
     var selectedPath: String? = null
         set(value) {
@@ -27,6 +38,14 @@ internal class InspectorViewState {
             }
         }
 
+    var componentExpandedPaths: Set<String> = setOf(ROOT_COMPONENT_PATH)
+        set(value) {
+            if (value != field) {
+                field = value
+                onChanged?.invoke()
+            }
+        }
+
     var pickActive: Boolean = false
         set(value) {
             if (value != field) {
@@ -36,6 +55,13 @@ internal class InspectorViewState {
         }
 
     var hoveredPath: String? = null
+
+    var selectedComponentId: ComponentInstanceId? = null
+
+    fun selectComponent(path: String?, id: ComponentInstanceId?) {
+        selectedComponentId = id
+        selectedComponentPath = path
+    }
 
     fun toggleExpanded(path: String) {
         if (path in expandedPaths) collapse(path) else expand(path)
@@ -51,5 +77,14 @@ internal class InspectorViewState {
         if (path in expandedPaths) {
             expandedPaths = expandedPaths - path
         }
+    }
+
+    fun toggleComponentExpanded(path: String) {
+        componentExpandedPaths =
+            if (path in componentExpandedPaths) componentExpandedPaths - path else componentExpandedPaths + path
+    }
+
+    private companion object {
+        const val ROOT_COMPONENT_PATH: String = "root"
     }
 }

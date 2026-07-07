@@ -5,6 +5,7 @@ import org.dreamfinity.dsgl.core.dom.applyParent
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
 import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
+import org.dreamfinity.dsgl.core.hooks.ComponentInstanceId
 import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.portal.system.SystemPortalFrameContext
 import org.dreamfinity.dsgl.core.render.RenderCommand
@@ -51,6 +52,36 @@ class InspectorHighlightOverlayTests {
         val commands = paintOverlay(entry)
         assertTrue(commands.isNotEmpty())
         assertTrue(commands.all { it is RenderCommand.DrawRect })
+    }
+
+    @Test
+    fun `component highlight covers the selected component's owned region on the components tab`() {
+        val appRoot = appRootWithChild()
+        val componentId = ComponentInstanceId.root(Any()).child("Panel", explicitKey = null, positionalIndex = 0)
+        appRoot.children
+            .first()
+            .ownerComponent = componentId
+        val viewState =
+            InspectorViewState().apply {
+                activeTab = InspectorTab.Components
+                selectedComponentId = componentId
+            }
+        val entry = activeOverlay(viewState, appRoot)
+
+        val commands = paintOverlay(entry)
+        assertTrue(commands.isNotEmpty())
+        assertTrue(commands.all { it is RenderCommand.DrawRect })
+        assertTrue(
+            commands.any { it is RenderCommand.DrawRect && it.x == 50 && it.y == 50 && it.width == 80 && it.height == 40 },
+        )
+    }
+
+    @Test
+    fun `no component highlight on the components tab without a selection`() {
+        val viewState = InspectorViewState().apply { activeTab = InspectorTab.Components }
+        val entry = activeOverlay(viewState, appRootWithChild())
+
+        assertTrue(paintOverlay(entry).isEmpty())
     }
 
     @Test
