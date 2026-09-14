@@ -13,6 +13,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
     testImplementation(kotlin("test-junit"))
     testImplementation(kotlin("test"))
+    // @UiComponent define-site component-frame IR transform. Local project dep → offline-safe; applies to
+    // all Kotlin compilations in this module (main + test).
+    "kotlinCompilerPluginClasspath"(project(":dsgl-compiler-plugin"))
 }
 
 val minLineCoverageRatio =

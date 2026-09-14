@@ -1,6 +1,7 @@
 package org.dreamfinity.dsgl.mcForge1710.demo.examples.quickstart
 
 import org.dreamfinity.dsgl.core.DsglWindow
+import org.dreamfinity.dsgl.core.dsl.UiComponent
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.div
@@ -20,6 +21,7 @@ class HelloWindowWithComponents : DsglWindow() {
         }
 }
 
+@UiComponent
 private fun UiScope.counterCard(title: String) {
     var count by useState(0)
 

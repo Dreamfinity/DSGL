@@ -225,4 +225,7 @@ dependencies {
 //    implementation("org.dreamfinity:dsgl-mc-forge-1-7-10:0.0.1:dev")
     testImplementation(kotlin("test-junit"))
     testImplementation(kotlin("test"))
+    // @UiComponent define-site component-frame IR transform (cross-module: proves the public UiScope bridge
+    // resolves from a consumer module). Local project dep → offline-safe.
+    "kotlinCompilerPluginClasspath"(project(":dsgl-compiler-plugin"))
 }

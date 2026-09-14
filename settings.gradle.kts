@@ -26,6 +26,7 @@ pluginManagement {
 rootProject.name = "dsgl"
 
 include(":core")
+include(":dsgl-compiler-plugin")
 
 if (isAdapterEnabled("MinecraftForge1710")) {
     include(":adapters:mc-forge-1-7-10")

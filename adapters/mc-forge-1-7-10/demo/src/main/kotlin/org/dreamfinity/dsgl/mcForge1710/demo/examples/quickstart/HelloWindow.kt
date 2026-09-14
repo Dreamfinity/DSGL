@@ -2,6 +2,7 @@ package org.dreamfinity.dsgl.mcForge1710.demo.examples.quickstart
 
 import org.dreamfinity.dsgl.core.DomTree
 import org.dreamfinity.dsgl.core.DsglWindow
+import org.dreamfinity.dsgl.core.dsl.UiComponent
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.text
@@ -19,6 +20,7 @@ class HelloWindow : DsglWindow() {
         }
 }
 
+@UiComponent
 private fun UiScope.helloDSGL(clicks: Int, setClicks: (_: Event) -> Unit) {
     text("Hello DSGL")
     text("Clicks: $clicks")

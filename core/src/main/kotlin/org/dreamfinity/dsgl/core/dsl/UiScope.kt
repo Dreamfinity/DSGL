@@ -38,7 +38,7 @@ private fun buildUiTree(hookOwner: HookOwner?, root: DOMNode, block: UiScope.() 
 @DsglDsl
 class UiScope internal constructor(
     private val parent: DOMNode,
-    private val hookOwner: HookOwner? = null,
+    internal val hookOwner: HookOwner? = null,
     private val providedContexts: Map<DsglContext<*>, Any?> = emptyMap(),
 ) {
     @PublishedApi
