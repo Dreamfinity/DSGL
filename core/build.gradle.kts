@@ -10,7 +10,7 @@ plugins {
 }
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
     testImplementation(kotlin("test-junit"))
     testImplementation(kotlin("test"))
     // @UiComponent define-site component-frame IR transform. Local project dep → offline-safe; applies to
@@ -24,7 +24,7 @@ val minLineCoverageRatio =
         .orElse("0.35")
 
 jacoco {
-    toolVersion = "0.8.12"
+    toolVersion = "0.8.15"
 }
 
 tasks.withType<KotlinCompile>().configureEach {
