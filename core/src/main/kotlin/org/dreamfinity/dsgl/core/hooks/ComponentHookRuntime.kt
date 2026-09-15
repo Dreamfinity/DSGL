@@ -480,6 +480,11 @@ internal class ComponentHookRuntime {
     private val contextsByComponent: MutableMap<ComponentInstanceId, ComponentHookContext> = linkedMapOf()
     private val enteredComponentIdsThisRender: MutableSet<ComponentInstanceId> = linkedSetOf()
     private val componentStack: ArrayDeque<ComponentFrame> = ArrayDeque()
+
+    // Sibling key supplied by `UiScope.key {}`: applies to bridge-opened component frames that are direct children of
+    // the frame that was current when the block started. Explicit `withComponentInstance` frames never read it.
+    private var pendingComponentKey: Any? = null
+    private var pendingComponentKeyDepth: Int = -1
     private val pendingStorageHookBindings: MutableList<StorageHookBindingToken> = arrayListOf()
     private val renderEffectRegistrations: MutableMap<EffectRegistrationKey, EffectRenderRegistration> = linkedMapOf()
 
@@ -515,6 +520,8 @@ internal class ComponentHookRuntime {
         }
         enteredComponentIdsThisRender.clear()
         componentStack.clear()
+        pendingComponentKey = null
+        pendingComponentKeyDepth = -1
         pendingStorageHookBindings.clear()
         renderEffectRegistrations.clear()
 
@@ -673,6 +680,39 @@ internal class ComponentHookRuntime {
             leaveComponentInstance()
         }
     }
+
+    /**
+     * Runs [block] with [key] as the pending sibling key for every component frame the generated `enterComponent`
+     * bridge opens directly inside it (nested frames stay positional). Scoped: a nested call overrides the key for its
+     * own block and the outer key is restored afterwards; nothing leaks past the block.
+     */
+    fun <T> withPendingComponentKey(key: Any, block: () -> T): T {
+        ensureActiveRender()
+        discardStaleInferredFrames()
+        val previousKey = pendingComponentKey
+        val previousDepth = pendingComponentKeyDepth
+        pendingComponentKey = key
+        pendingComponentKeyDepth = componentStack.size
+        return try {
+            block()
+        } finally {
+            pendingComponentKey = previousKey
+            pendingComponentKeyDepth = previousDepth
+        }
+    }
+
+    /**
+     * Entry point of the compiler-generated `enterComponent` bridge. Unlike [enterComponentInstance] it first
+     * discards stale inferred frames (see [discardStaleInferredFrames]) and lets [key] fall back to the pending
+     * `key {}` block key for frames opened at the block's own depth.
+     */
+    fun enterGeneratedComponentInstance(componentName: String, key: Any?) {
+        discardStaleInferredFrames()
+        enterComponentInstance(componentName, key ?: pendingComponentKeyForNextFrame())
+    }
+
+    private fun pendingComponentKeyForNextFrame(): Any? =
+        if (componentStack.size == pendingComponentKeyDepth) pendingComponentKey else null
 
     fun enterCustomHookScope(delegateName: String) {
         val frame = currentFrameForHookResolution()
@@ -974,6 +1014,8 @@ internal class ComponentHookRuntime {
     private fun clearRenderSessionStateOnly() {
         enteredComponentIdsThisRender.clear()
         componentStack.clear()
+        pendingComponentKey = null
+        pendingComponentKeyDepth = -1
         pendingStorageHookBindings.clear()
         renderEffectRegistrations.clear()
         renderActive = false
@@ -1205,23 +1247,7 @@ internal class ComponentHookRuntime {
     }
 
     private fun reconcileInferredFrames(desiredPath: List<InferredComponentDescriptor>) {
-        val baseIndex = findDeepestNonInferredFrameIndex()
-        var commonPrefixLength = 0
-        val existingCount = componentStack.size - (baseIndex + 1)
-        while (commonPrefixLength < existingCount && commonPrefixLength < desiredPath.size) {
-            val existingFrame = componentStack.elementAt(baseIndex + 1 + commonPrefixLength)
-            val existingDescriptor = existingFrame.inferredDescriptor
-            if (existingFrame.origin != ComponentFrameOrigin.Inferred ||
-                existingDescriptor != desiredPath[commonPrefixLength]
-            ) {
-                break
-            }
-            commonPrefixLength += 1
-        }
-
-        while (componentStack.size > baseIndex + 1 + commonPrefixLength) {
-            popInferredFrameForTransition()
-        }
+        val commonPrefixLength = popInferredFramesOutside(desiredPath)
 
         var parent =
             componentStack.lastOrNull()
@@ -1239,6 +1265,40 @@ internal class ComponentHookRuntime {
                 )
             index += 1
         }
+    }
+
+    // Pops the inferred frames above the deepest explicit/root frame that are not a prefix of [desiredPath] and
+    // returns the length of the prefix that was kept.
+    private fun popInferredFramesOutside(desiredPath: List<InferredComponentDescriptor>): Int {
+        val baseIndex = findDeepestNonInferredFrameIndex()
+        var commonPrefixLength = 0
+        val existingCount = componentStack.size - (baseIndex + 1)
+        while (commonPrefixLength < existingCount && commonPrefixLength < desiredPath.size) {
+            val existingFrame = componentStack.elementAt(baseIndex + 1 + commonPrefixLength)
+            val existingDescriptor = existingFrame.inferredDescriptor
+            if (existingFrame.origin != ComponentFrameOrigin.Inferred ||
+                existingDescriptor != desiredPath[commonPrefixLength]
+            ) {
+                break
+            }
+            commonPrefixLength += 1
+        }
+
+        while (componentStack.size > baseIndex + 1 + commonPrefixLength) {
+            popInferredFrameForTransition()
+        }
+        return commonPrefixLength
+    }
+
+    /**
+     * Discards inferred frames left behind by unannotated hook-using helpers that have already returned. Inference
+     * reconciles only lazily, at the next hook resolution, so without this an explicit frame opened right after such
+     * a helper would be parented under the stale frame and the `key {}` depth rule would see a different stack than
+     * the block did. Never pushes frames: which helpers count as components stays a hook-resolution decision.
+     */
+    private fun discardStaleInferredFrames() {
+        if (currentFrame().origin == ComponentFrameOrigin.Explicit) return
+        popInferredFramesOutside(inferComponentSnapshotFromCallContext().descriptors)
     }
 
     private fun findDeepestNonInferredFrameIndex(): Int {
