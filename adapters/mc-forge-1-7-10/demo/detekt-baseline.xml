@@ -25,7 +25,6 @@
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$private fun prepareCascadeStylesheet()</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$private fun prepareDemoStylesheet()</ID>
-    <ID>LongMethod:StylesheetsSection.kt$fun UiScope.stylesheetsSection( onLogHook: (String, Event, String?) -> Unit, onInfo: (String) -> Unit, loadStylesheetText: () -> String, saveStylesheetText: (String) -> Unit, onReloadStylesheets: () -> Unit, )</ID>
     <ID>LongParameterList:DragDropSection.kt$( state: DndSectionState, boxKey: Any, title: String, boxId: String, color: Int, cards: List&lt;DndDemoItem>, onStart: (DndDemoItem, DragStartEvent) -> Unit, onDrag: (DragEvent) -> Unit, onEnd: (DragEndEvent) -> Unit, onBoxOver: (String, DragOverEvent) -> Unit, onBoxDrop: (String, DropEvent) -> Unit, onHoverZone: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit, )</ID>
     <ID>LongParameterList:DragDropSection.kt$( state: DndSectionState, sourceKey: Any?, onStart: (DndDemoItem, DragStartEvent) -> Unit, onDrag: (DragEvent) -> Unit, onEnd: (DragEndEvent) -> Unit, onLaneOver: (DragOverEvent) -> Unit, onLaneLeave: () -> Unit, onLaneDrop: (DropEvent) -> Unit, onCardOver: (String, Boolean, DragOverEvent) -> Unit, onCardDrop: (String, Boolean, DropEvent) -> Unit, laneIndicatorForCard: (String, Any?) -> DndLaneIndicator, shouldShowLaneAppendGap: (Any?) -> Boolean, )</ID>
     <ID>MagicNumber:AnimationsSection.kt$0.5f</ID>
