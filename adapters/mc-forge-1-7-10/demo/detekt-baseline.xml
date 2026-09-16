@@ -20,7 +20,6 @@
     <ID>LongMethod:ContextMenuSection.kt$fun UiScope.contextMenuEntryTile(file: ContextMenuDemoFile)</ID>
     <ID>LongMethod:ContextMenuSection.kt$fun UiScope.contextMenuSection(onInfo: (String) -> Unit)</ID>
     <ID>LongMethod:CssCascadeSection.kt$fun UiScope.cssCascadeCombinatorsSection(onLogHook: (String, Event, String?) -> Unit)</ID>
-    <ID>LongMethod:DisplaySection.kt$fun UiScope.displaySection(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
     <ID>LongMethod:DragDropSection.kt$fun UiScope.dragNDropSection( onInfo: (String) -> Unit, onClearLogs: () -> Unit, onLogHook: (String, Event, String?) -> Unit, )</ID>
     <ID>LongMethod:DragDropSection.kt$private fun UiScope.originalModeReorder( state: DndSectionState, sourceKey: Any?, onStart: (DndDemoItem, DragStartEvent) -> Unit, onDrag: (DragEvent) -> Unit, onEnd: (DragEndEvent) -> Unit, onLaneOver: (DragOverEvent) -> Unit, onLaneLeave: () -> Unit, onLaneDrop: (DropEvent) -> Unit, onCardOver: (String, Boolean, DragOverEvent) -> Unit, onCardDrop: (String, Boolean, DropEvent) -> Unit, laneIndicatorForCard: (String, Any?) -> DndLaneIndicator, shouldShowLaneAppendGap: (Any?) -> Boolean, )</ID>
     <ID>LongMethod:FocusRebuildSection.kt$fun UiScope.focusRebuildSection( renderPasses: Int, onManualInvalidate: (String) -> Unit, onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit, )</ID>
@@ -102,9 +101,7 @@
     <ID>MagicNumber:DisplaySection.kt$14</ID>
     <ID>MagicNumber:DisplaySection.kt$20</ID>
     <ID>MagicNumber:DisplaySection.kt$26</ID>
-    <ID>MagicNumber:DisplaySection.kt$320</ID>
     <ID>MagicNumber:DisplaySection.kt$6</ID>
-    <ID>MagicNumber:DisplaySection.kt$96</ID>
     <ID>MagicNumber:DragDropSection.kt$0x2219222B</ID>
     <ID>MagicNumber:DragDropSection.kt$0x2A9EC4E3</ID>
     <ID>MagicNumber:DragDropSection.kt$0x44333F4D</ID>
