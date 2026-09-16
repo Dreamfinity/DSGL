@@ -2,7 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:AnimationsSection.kt$fun UiScope.animationsSection(onInfo: (String) -> Unit)</ID>
     <ID>CyclomaticComplexMethod:CapabilityChecklistCatalog.kt$CapabilityChecklistCatalog$fun capabilitiesForSection(section: DemoSection): Set&lt;CapabilityId></ID>
     <ID>CyclomaticComplexMethod:ContextMenuSection.kt$fun UiScope.contextMenuSection(onInfo: (String) -> Unit)</ID>
     <ID>CyclomaticComplexMethod:CssCascadeSection.kt$fun UiScope.cssCascadeCombinatorsSection(onLogHook: (String, Event, String?) -> Unit)</ID>
@@ -12,7 +11,6 @@
     <ID>CyclomaticComplexMethod:McFeaturesSection.kt$fun UiScope.mcFeaturesSection(props: McFeaturesSection)</ID>
     <ID>CyclomaticComplexMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
     <ID>LargeClass:ShowcaseWindow.kt$ShowcaseWindow : DsglWindow</ID>
-    <ID>LongMethod:AnimationsSection.kt$fun UiScope.animationsSection(onInfo: (String) -> Unit)</ID>
     <ID>LongMethod:CapabilityChecklistCatalog.kt$CapabilityChecklistCatalog$fun capabilitiesForSection(section: DemoSection): Set&lt;CapabilityId></ID>
     <ID>LongMethod:ContextMenuSection.kt$fun UiScope.contextMenuEntryTile(file: ContextMenuDemoFile)</ID>
     <ID>LongMethod:ContextMenuSection.kt$fun UiScope.contextMenuSection(onInfo: (String) -> Unit)</ID>
@@ -36,15 +34,10 @@
     <ID>MagicNumber:AnimationsSection.kt$0.65f</ID>
     <ID>MagicNumber:AnimationsSection.kt$1.08f</ID>
     <ID>MagicNumber:AnimationsSection.kt$12f</ID>
-    <ID>MagicNumber:AnimationsSection.kt$1400L</ID>
-    <ID>MagicNumber:AnimationsSection.kt$17L</ID>
     <ID>MagicNumber:AnimationsSection.kt$200</ID>
     <ID>MagicNumber:AnimationsSection.kt$20f</ID>
     <ID>MagicNumber:AnimationsSection.kt$220</ID>
     <ID>MagicNumber:AnimationsSection.kt$260</ID>
-    <ID>MagicNumber:AnimationsSection.kt$6000</ID>
-    <ID>MagicNumber:AnimationsSection.kt$67L</ID>
-    <ID>MagicNumber:AnimationsSection.kt$83L</ID>
     <ID>MagicNumber:AnimationsSection.kt$8f</ID>
     <ID>MagicNumber:ColorPickerSection.kt$0.19f</ID>
     <ID>MagicNumber:ColorPickerSection.kt$0.28f</ID>
