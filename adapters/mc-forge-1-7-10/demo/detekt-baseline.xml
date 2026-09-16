@@ -6,7 +6,6 @@
     <ID>CyclomaticComplexMethod:ContextMenuSection.kt$fun UiScope.contextMenuSection(onInfo: (String) -> Unit)</ID>
     <ID>CyclomaticComplexMethod:DragDropSection.kt$fun UiScope.dragNDropSection( onInfo: (String) -> Unit, onClearLogs: () -> Unit, onLogHook: (String, Event, String?) -> Unit, )</ID>
     <ID>CyclomaticComplexMethod:EventFormatting.kt$fun formatEventLine(hookName: String, event: Event, note: String? = null): String</ID>
-    <ID>CyclomaticComplexMethod:McFeaturesSection.kt$fun UiScope.mcFeaturesSection(props: McFeaturesSection)</ID>
     <ID>CyclomaticComplexMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
     <ID>LargeClass:ShowcaseWindow.kt$ShowcaseWindow : DsglWindow</ID>
     <ID>LongMethod:CapabilityChecklistCatalog.kt$CapabilityChecklistCatalog$fun capabilitiesForSection(section: DemoSection): Set&lt;CapabilityId></ID>
@@ -15,7 +14,6 @@
     <ID>LongMethod:DragDropSection.kt$fun UiScope.dragNDropSection( onInfo: (String) -> Unit, onClearLogs: () -> Unit, onLogHook: (String, Event, String?) -> Unit, )</ID>
     <ID>LongMethod:DragDropSection.kt$private fun UiScope.originalModeReorder( state: DndSectionState, sourceKey: Any?, onStart: (DndDemoItem, DragStartEvent) -> Unit, onDrag: (DragEvent) -> Unit, onEnd: (DragEndEvent) -> Unit, onLaneOver: (DragOverEvent) -> Unit, onLaneLeave: () -> Unit, onLaneDrop: (DropEvent) -> Unit, onCardOver: (String, Boolean, DragOverEvent) -> Unit, onCardDrop: (String, Boolean, DropEvent) -> Unit, laneIndicatorForCard: (String, Any?) -> DndLaneIndicator, shouldShowLaneAppendGap: (Any?) -> Boolean, )</ID>
     <ID>LongMethod:HooksSection.kt$private fun UiScope.overviewUseRef(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
-    <ID>LongMethod:McFeaturesSection.kt$fun UiScope.mcFeaturesSection(props: McFeaturesSection)</ID>
     <ID>LongMethod:PositionedLayoutSection.kt$fun UiScope.positionedLayoutSection(viewportWidthPx: Int)</ID>
     <ID>LongMethod:PositionedLayoutSection.kt$private fun UiScope.controls(props: ControlsProps)</ID>
     <ID>LongMethod:PositionedLayoutSection.kt$private fun UiScope.stickyHorizontalGroup()</ID>
@@ -102,8 +100,6 @@
     <ID>MagicNumber:InspectorSection.kt$0x665A9CE0</ID>
     <ID>MagicNumber:InspectorSection.kt$6</ID>
     <ID>MagicNumber:LayoutDebugSection.kt$148L</ID>
-    <ID>MagicNumber:McFeaturesSection.kt$11.0</ID>
-    <ID>MagicNumber:McFeaturesSection.kt$160.0</ID>
     <ID>MagicNumber:McFeaturesSection.kt$18</ID>
     <ID>MagicNumber:McFeaturesSection.kt$20</ID>
     <ID>MagicNumber:McFeaturesSection.kt$360.0</ID>
