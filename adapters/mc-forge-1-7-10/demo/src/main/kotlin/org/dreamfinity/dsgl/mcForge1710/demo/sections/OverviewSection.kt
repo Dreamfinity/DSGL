@@ -10,6 +10,7 @@ import org.dreamfinity.dsgl.mcForge1710.demo.support.CapabilityId
 import org.dreamfinity.dsgl.mcForge1710.demo.support.DEMO_MUTED
 import org.dreamfinity.dsgl.mcForge1710.demo.support.DEMO_OK
 
+@UiComponent
 fun UiScope.overviewSection(
     implementedCapabilities: Set<CapabilityId>,
     onManualInvalidate: (String) -> Unit,

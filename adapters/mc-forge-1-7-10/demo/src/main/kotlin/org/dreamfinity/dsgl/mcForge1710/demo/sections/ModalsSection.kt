@@ -13,6 +13,7 @@ import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.mcForge1710.demo.support.DEMO_MUTED
 
+@UiComponent
 fun UiScope.modalsSection(
     modals: List<ModalSpec>,
     onPushModal: (ModalSpec) -> Unit,

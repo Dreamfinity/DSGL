@@ -40,6 +40,16 @@ private const val SAMPLE_MC_COLORS = "\u00A7aGreen \u00A7bBlue \u00A7cRed \u00A7
 private const val SAMPLE_MC_FLAGS =
     "\u00A7lBold \u00A7oItalic \u00A7nUnderline \u00A7mStrike \u00A7kMagic\u00A7r Normal"
 
+/** Text style shared by every sample rendered inside the MSDF gallery panel. */
+private data class MsdfSampleStyle(
+    val fontId: String,
+    val fontSizePx: Int,
+    val color: Int,
+    val opacity: Float,
+    val formatting: TextFormatting,
+)
+
+@UiComponent
 fun UiScope.msdfFontsSection(onInfo: (String) -> Unit) {
     var msdfOpacityPercent by useState(100L)
     var msdfFontSizePx by useState(9L)
@@ -51,11 +61,14 @@ fun UiScope.msdfFontsSection(onInfo: (String) -> Unit) {
     var selectedFont by useState(selectableFonts.first())
 
     val panelWidthPercent = msdfWrapWidthPercent.coerceIn(0L, 100L)
-    val textOpacity = (msdfOpacityPercent.toFloat() / 100f).coerceIn(0f, 1f)
-    val fontSize = msdfFontSizePx.toInt().coerceIn(6, 48)
-
-    val textColor = COLOR_PRESETS[msdfColorIndex.coerceIn(0, COLOR_PRESETS.lastIndex)]
-    val formattingMode = if (msdfParseMinecraftFormatting) TextFormatting.Minecraft else TextFormatting.None
+    val sample =
+        MsdfSampleStyle(
+            fontId = selectedFont.fontId,
+            fontSizePx = msdfFontSizePx.toInt().coerceIn(6, 48),
+            color = COLOR_PRESETS[msdfColorIndex.coerceIn(0, COLOR_PRESETS.lastIndex)],
+            opacity = (msdfOpacityPercent.toFloat() / 100f).coerceIn(0f, 1f),
+            formatting = if (msdfParseMinecraftFormatting) TextFormatting.Minecraft else TextFormatting.None,
+        )
 
     div({
         key = "section.msdfFonts"
@@ -65,308 +78,244 @@ fun UiScope.msdfFontsSection(onInfo: (String) -> Unit) {
             flexDirection = FlexDirection.Column
         }
     }) {
-        text("MSDF Fonts")
-        text(
-            "All DSGL DrawText commands go through MSDF/MTSDF rendering. Switch " +
-                "font/size/color/opacity and verify wrapping.",
-            { style = { color = DEMO_MUTED } },
+        msdfIntro()
+        msdfToolbar(
+            fonts = selectableFonts,
+            selectedFontId = selectedFont.fontId,
+            formattingEnabled = msdfParseMinecraftFormatting,
+            guidesEnabled = msdfShowBaselineGuides,
+            onSelectFont = { fontId -> selectedFont = selectableFonts.first { it.fontId == fontId } },
+            onCycleColor = { msdfColorIndex = (msdfColorIndex + 1) % COLOR_PRESETS.size },
+            onToggleFormatting = {
+                msdfParseMinecraftFormatting = !msdfParseMinecraftFormatting
+                onInfo("MSDF formatting=$msdfParseMinecraftFormatting")
+            },
+            onToggleGuides = {
+                msdfShowBaselineGuides = !msdfShowBaselineGuides
+                applyMsdfDecorationGuides(msdfShowBaselineGuides)
+                onInfo("MSDF guides=$msdfShowBaselineGuides")
+            },
         )
-        text("DREAMFINITY", { style = { fontId = "telegrafico" } })
+        msdfRangeRow("msdf.opacity", msdfOpacityPercent, min = 0, max = 100, step = 1) {
+            msdfOpacityPercent = it.coerceIn(0, 100)
+        }
+        msdfRangeRow("msdf.fontSize", msdfFontSizePx, min = 6, max = 48, step = 1) {
+            msdfFontSizePx = it.coerceIn(6, 48)
+        }
+        msdfRangeRow("msdf.wrapWidth", panelWidthPercent, min = 0, max = 100, step = 2) {
+            msdfWrapWidthPercent = it.coerceIn(0L, 100L)
+        }
+        msdfStatusLines(selectedFont, sample, panelWidthPercent, msdfShowBaselineGuides)
+        msdfFontSourcesText(selectableFonts)
+        msdfSampleGallery(sample, panelWidthPercent)
+    }
+}
 
-        div({
-            style = {
-                gap = 4.px
-                display = Display.Flex
-                flexDirection = FlexDirection.Row
-            }
+@UiComponent
+private fun UiScope.msdfIntro() {
+    text("MSDF Fonts")
+    text(
+        "All DSGL DrawText commands go through MSDF/MTSDF rendering. Switch " +
+            "font/size/color/opacity and verify wrapping.",
+        { style = { color = DEMO_MUTED } },
+    )
+    text("DREAMFINITY", { style = { fontId = "telegrafico" } })
+}
+
+@UiComponent
+private fun UiScope.msdfToolbar(
+    fonts: List<RegisteredFontInfo>,
+    selectedFontId: String,
+    formattingEnabled: Boolean,
+    guidesEnabled: Boolean,
+    onSelectFont: (String) -> Unit,
+    onCycleColor: () -> Unit,
+    onToggleFormatting: () -> Unit,
+    onToggleGuides: () -> Unit,
+) {
+    div({
+        style = {
+            gap = 4.px
+            display = Display.Flex
+            flexDirection = FlexDirection.Row
+        }
+    }) {
+        select({
+            value = selectedFontId
+            onValueChange = { event -> onSelectFont(event.value) }
         }) {
-            select({
-                value = selectedFont.fontId
-                onValueChange = { event ->
-                    selectedFont = selectableFonts.first { it.fontId == event.value }
-                }
-            }) {
-                selectableFonts.forEach { font ->
-                    option(font.fontId, font.fontId)
-                }
+            fonts.forEach { font ->
+                option(font.fontId, font.fontId)
             }
-
-            button("Color", {
-                onMouseClick = {
-                    msdfColorIndex = (msdfColorIndex + 1) % COLOR_PRESETS.size
-                }
-            })
-            button(
-                if (msdfParseMinecraftFormatting) {
-                    "Formatting ON"
-                } else {
-                    "Formatting OFF"
-                },
-                {
-                    onMouseClick = {
-                        msdfParseMinecraftFormatting = !msdfParseMinecraftFormatting
-                        onInfo("MSDF formatting=$msdfParseMinecraftFormatting")
-                    }
-                },
-            )
-            button(
-                if (msdfShowBaselineGuides) {
-                    "Guides ON"
-                } else {
-                    "Guides OFF"
-                },
-                {
-                    onMouseClick = {
-                        msdfShowBaselineGuides = !msdfShowBaselineGuides
-                        MsdfRuntimeDebugSettings.decorationGuidesEnabled = msdfShowBaselineGuides
-                        System.setProperty(
-                            "dsgl.msdf.debug.decorations",
-                            msdfShowBaselineGuides.toString(),
-                        )
-                        onInfo("MSDF guides=$msdfShowBaselineGuides")
-                    }
-                },
-            )
         }
 
-        input(
-            InputType.Range(
-                value = msdfOpacityPercent,
-                min = 0,
-                max = 100,
-                step = 1,
-            ),
-            {
-                key = "msdf.opacity"
-                style = { width = 100.percent }
-                onInput = { event ->
-                    val next = (event.parsedValue as? Long) ?: event.value.toLongOrNull() ?: msdfOpacityPercent
-                    msdfOpacityPercent = next.coerceIn(0, 100)
-                }
-            },
+        button("Color", { onMouseClick = { onCycleColor() } })
+        button(
+            if (formattingEnabled) "Formatting ON" else "Formatting OFF",
+            { onMouseClick = { onToggleFormatting() } },
         )
-        input(
-            InputType.Range(
-                value = msdfFontSizePx,
-                min = 6,
-                max = 48,
-                step = 1,
-            ),
-            {
-                key = "msdf.fontSize"
-                style = { width = 100.percent }
-                onInput = { event ->
-                    val next = (event.parsedValue as? Long) ?: event.value.toLongOrNull() ?: msdfFontSizePx
-                    msdfFontSizePx = next.coerceIn(6, 48)
-                }
-            },
+        button(
+            if (guidesEnabled) "Guides ON" else "Guides OFF",
+            { onMouseClick = { onToggleGuides() } },
         )
-        input(
-            InputType.Range(
-                value = panelWidthPercent,
-                min = 0L,
-                max = 100L,
-                step = 2,
-            ),
-            {
-                key = "msdf.wrapWidth"
-                style = { width = 100.percent }
-                onInput = { event ->
-                    val next = (event.parsedValue as? Long) ?: event.value.toLongOrNull() ?: panelWidthPercent
-                    msdfWrapWidthPercent = next.coerceIn(0L, 100L)
-                }
-            },
-        )
+    }
+}
 
-        text(
-            "fontId=${selectedFont.fontId} " +
-                "source=${selectedFont.source.name.lowercase()} " +
-                "fontSize=$fontSize " +
-                "opacity=$textOpacity " +
-                "panelWidth=$panelWidthPercent% " +
-                "formatting=${formattingMode.name.lowercase()} guides=$msdfShowBaselineGuides",
-            { style = { this.color = DEMO_MUTED } },
-        )
-        text(
-            "Drop external font packages into <gameDir>/dsgl/fonts/<subdir>/<name>.ttf + " +
-                "-meta.json + -mtsdf.png and restart.",
-            {
-                style = {
-                    color = DEMO_MUTED
-                    textWrap = TextWrap.Wrap
-                }
-            },
-        )
-        text({
-            val preview =
-                selectableFonts
-                    .take(8)
-                    .joinToString(", ") { "${it.fontId}[${it.source.name.lowercase()}]" }
-            value =
-                if (selectableFonts.size > 8) {
-                    "Registered fonts (${selectableFonts.size}): $preview ..."
-                } else {
-                    "Registered fonts (${selectableFonts.size}): $preview"
-                }
+private fun UiScope.msdfRangeRow(
+    key: String,
+    value: Long,
+    min: Long,
+    max: Long,
+    step: Long,
+    onChange: (Long) -> Unit,
+) {
+    input(
+        InputType.Range(value = value, min = min, max = max, step = step),
+        {
+            this.key = key
+            style = { width = 100.percent }
+            onInput = { event ->
+                onChange((event.parsedValue as? Long) ?: event.value.toLongOrNull() ?: value)
+            }
+        },
+    )
+}
 
+@UiComponent
+private fun UiScope.msdfStatusLines(
+    selectedFont: RegisteredFontInfo,
+    sample: MsdfSampleStyle,
+    panelWidthPercent: Long,
+    guidesEnabled: Boolean,
+) {
+    text(
+        "fontId=${selectedFont.fontId} " +
+            "source=${selectedFont.source.name.lowercase()} " +
+            "fontSize=${sample.fontSizePx} " +
+            "opacity=${sample.opacity} " +
+            "panelWidth=$panelWidthPercent% " +
+            "formatting=${sample.formatting.name.lowercase()} guides=$guidesEnabled",
+        { style = { color = DEMO_MUTED } },
+    )
+    text(
+        "Drop external font packages into <gameDir>/dsgl/fonts/<subdir>/<name>.ttf + " +
+            "-meta.json + -mtsdf.png and restart.",
+        {
             style = {
                 color = DEMO_MUTED
                 textWrap = TextWrap.Wrap
             }
-        })
+        },
+    )
+}
 
-        div({
-            key = "msdf.panel"
-            style = {
-                width = panelWidthPercent.percent
-                padding = 4.px
-                gap = 2.px
-                backgroundColor = 0xFF233040.toInt()
-                display = Display.Flex
-                flexDirection = FlexDirection.Column
-                border {
-                    width = 1.px
-                    color = 0xFF5F7288.toInt()
-                }
+@UiComponent
+private fun UiScope.msdfFontSourcesText(fonts: List<RegisteredFontInfo>) {
+    text({
+        val preview = fonts.take(8).joinToString(", ") { "${it.fontId}[${it.source.name.lowercase()}]" }
+        value =
+            if (fonts.size > 8) {
+                "Registered fonts (${fonts.size}): $preview ..."
+            } else {
+                "Registered fonts (${fonts.size}): $preview"
             }
-        }) {
-            text("Header text", {
-                style = {
-                    fontId = selectedFont.fontId
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    textWrap = TextWrap.Wrap
-                    textFormatting = formattingMode
-                }
-            })
-            text("Style only: bold + italic", {
-                style = {
-                    fontId = selectedFont.fontId
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    fontWeight = FontWeight.Bold
-                    fontStyle = FontStyle.Italic
-                }
-            })
-            text("Style only: underline + strikethrough", {
-                style = {
-                    fontId = selectedFont.fontId
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    textDecoration = TextDecoration.UnderlineStrikethrough
-                }
-            })
-            text("Style only: obfuscated text sample 12345", {
-                style = {
-                    fontId = selectedFont.fontId
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    obfuscated = true
-                }
-            })
-            text(LONG_CH_SENTENCE, {
-                style = {
-                    fontId = "Noto_Sans_SC/NotoSansSC"
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    textWrap = TextWrap.Wrap
-                }
-            })
-            text(LONG_CH_SENTENCE, {
-                style = {
-                    fontId = "Noto_Sans_TC/NotoSansTC"
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    textWrap = TextWrap.Wrap
-                }
-            })
-            text(LONG_JP_SENTENCE, {
-                style = {
-                    fontId = "Noto_Sans_JP/NotoSansJP"
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    textWrap = TextWrap.Wrap
-                }
-            })
-            text(LONG_KR_SENTENCE, {
-                style = {
-                    fontId = "Noto_Sans_KR/NotoSansKR"
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    textWrap = TextWrap.Wrap
-                }
-            })
-            text(SAMPLE_PARAGRAPH, {
-                style = {
-                    fontId = selectedFont.fontId
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    textWrap = TextWrap.Wrap
-                    textFormatting = formattingMode
-                }
-            })
-            text(SAMPLE_WORD, {
-                style = {
-                    fontId = selectedFont.fontId
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    textWrap = TextWrap.Wrap
-                    textFormatting = formattingMode
-                }
-            })
-            text(SAMPLE_SPACES_A, {
-                style = {
-                    fontId = selectedFont.fontId
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    textWrap = TextWrap.Wrap
-                    textFormatting = formattingMode
-                }
-            })
-            text(SAMPLE_SPACES_B, {
-                style = {
-                    fontId = selectedFont.fontId
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    textWrap = TextWrap.Wrap
-                    textFormatting = formattingMode
-                }
-            })
-            text("Minecraft Color Codes", {
-                style = { color = DEMO_MUTED }
-            })
-            text(SAMPLE_MC_COLORS, {
-                style = {
-                    fontId = selectedFont.fontId
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    textWrap = TextWrap.Wrap
-                    textFormatting = formattingMode
-                }
-            })
-            text(SAMPLE_MC_FLAGS, {
-                style = {
-                    fontId = selectedFont.fontId
-                    this.fontSize = fontSize.px
-                    foregroundColor = textColor
-                    this.opacity = textOpacity
-                    textWrap = TextWrap.Wrap
-                    textFormatting = formattingMode
-                }
-            })
+
+        style = {
+            color = DEMO_MUTED
+            textWrap = TextWrap.Wrap
         }
+    })
+}
+
+@UiComponent
+private fun UiScope.msdfSampleGallery(sample: MsdfSampleStyle, panelWidthPercent: Long) {
+    div({
+        key = "msdf.panel"
+        style = {
+            width = panelWidthPercent.percent
+            padding = 4.px
+            gap = 2.px
+            backgroundColor = 0xFF233040.toInt()
+            display = Display.Flex
+            flexDirection = FlexDirection.Column
+            border {
+                width = 1.px
+                color = 0xFF5F7288.toInt()
+            }
+        }
+    }) {
+        msdfDecorationSamples(sample)
+        msdfCjkSamples(sample)
+        msdfWrappingSamples(sample)
+        msdfMinecraftFormattingSamples(sample)
     }
+}
+
+@UiComponent
+private fun UiScope.msdfDecorationSamples(sample: MsdfSampleStyle) {
+    msdfWrappedSample("Header text", sample)
+    msdfSample("Style only: bold + italic", sample) {
+        fontWeight = FontWeight.Bold
+        fontStyle = FontStyle.Italic
+    }
+    msdfSample("Style only: underline + strikethrough", sample) {
+        textDecoration = TextDecoration.UnderlineStrikethrough
+    }
+    msdfSample("Style only: obfuscated text sample 12345", sample) {
+        obfuscated = true
+    }
+}
+
+@UiComponent
+private fun UiScope.msdfCjkSamples(sample: MsdfSampleStyle) {
+    msdfSample(LONG_CH_SENTENCE, sample, fontId = "Noto_Sans_SC/NotoSansSC") { textWrap = TextWrap.Wrap }
+    msdfSample(LONG_CH_SENTENCE, sample, fontId = "Noto_Sans_TC/NotoSansTC") { textWrap = TextWrap.Wrap }
+    msdfSample(LONG_JP_SENTENCE, sample, fontId = "Noto_Sans_JP/NotoSansJP") { textWrap = TextWrap.Wrap }
+    msdfSample(LONG_KR_SENTENCE, sample, fontId = "Noto_Sans_KR/NotoSansKR") { textWrap = TextWrap.Wrap }
+}
+
+@UiComponent
+private fun UiScope.msdfWrappingSamples(sample: MsdfSampleStyle) {
+    msdfWrappedSample(SAMPLE_PARAGRAPH, sample)
+    msdfWrappedSample(SAMPLE_WORD, sample)
+    msdfWrappedSample(SAMPLE_SPACES_A, sample)
+    msdfWrappedSample(SAMPLE_SPACES_B, sample)
+}
+
+@UiComponent
+private fun UiScope.msdfMinecraftFormattingSamples(sample: MsdfSampleStyle) {
+    text("Minecraft Color Codes", {
+        style = { color = DEMO_MUTED }
+    })
+    msdfWrappedSample(SAMPLE_MC_COLORS, sample)
+    msdfWrappedSample(SAMPLE_MC_FLAGS, sample)
+}
+
+private fun UiScope.msdfWrappedSample(value: String, sample: MsdfSampleStyle) {
+    msdfSample(value, sample) {
+        textWrap = TextWrap.Wrap
+        textFormatting = sample.formatting
+    }
+}
+
+private fun UiScope.msdfSample(
+    value: String,
+    sample: MsdfSampleStyle,
+    fontId: String = sample.fontId,
+    extra: StyleScope.() -> Unit = {},
+) {
+    text(value, {
+        style = {
+            this.fontId = fontId
+            fontSize = sample.fontSizePx.px
+            foregroundColor = sample.color
+            opacity = sample.opacity
+            extra()
+        }
+    })
+}
+
+private fun applyMsdfDecorationGuides(enabled: Boolean) {
+    MsdfRuntimeDebugSettings.decorationGuidesEnabled = enabled
+    System.setProperty("dsgl.msdf.debug.decorations", enabled.toString())
 }

@@ -32,7 +32,6 @@
     <ID>LongMethod:LayoutDebugSection.kt$fun UiScope.layoutDebugSection(onClearLogs: () -> Unit, onInfo: (String) -> Unit)</ID>
     <ID>LongMethod:LayoutStyleSection.kt$fun UiScope.layoutStyleSection(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
     <ID>LongMethod:McFeaturesSection.kt$fun UiScope.mcFeaturesSection(props: McFeaturesSection)</ID>
-    <ID>LongMethod:MsdfFontsSection.kt$fun UiScope.msdfFontsSection(onInfo: (String) -> Unit)</ID>
     <ID>LongMethod:OverflowScrollSection.kt$fun UiScope.overflowScrollSection(onInfo: (String) -> Unit)</ID>
     <ID>LongMethod:OverflowScrollSection.kt$private fun UiScope.overflowDemoCard( title: String, note: String, viewportWidth: Int, viewportHeight: Int, contentWidth: Int, contentHeight: Int, overflowX: Overflow, overflowY: Overflow, keyPrefix: String, onVisibleClick: () -> Unit, onEdgeClick: () -> Unit, )</ID>
     <ID>LongMethod:PositionedLayoutSection.kt$fun UiScope.positionedLayoutSection(viewportWidthPx: Int)</ID>

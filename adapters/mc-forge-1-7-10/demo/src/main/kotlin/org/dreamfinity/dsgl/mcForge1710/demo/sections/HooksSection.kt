@@ -22,6 +22,7 @@ import org.dreamfinity.dsgl.mcForge1710.demo.support.DEMO_SURFACE_ALT
 
 private val hooksThemeContext = createContext(defaultValue = "System", name = "HooksTheme")
 
+@UiComponent
 fun UiScope.hooksSection(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit) {
     div({
         key = "section.hooks"
