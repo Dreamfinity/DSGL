@@ -9,7 +9,6 @@
     <ID>CyclomaticComplexMethod:DragDropSection.kt$fun UiScope.dragNDropSection( onInfo: (String) -> Unit, onClearLogs: () -> Unit, onLogHook: (String, Event, String?) -> Unit, )</ID>
     <ID>CyclomaticComplexMethod:EventFormatting.kt$fun formatEventLine(hookName: String, event: Event, note: String? = null): String</ID>
     <ID>CyclomaticComplexMethod:InputsGallerySection.kt$fun UiScope.inputsGallerySection(clippingScrollDemoText: String, onClippingScrollDemoTextChange: (String) -> Unit)</ID>
-    <ID>CyclomaticComplexMethod:InteractionsSection.kt$fun UiScope.interactionsSection(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
     <ID>CyclomaticComplexMethod:LayoutStyleSection.kt$fun UiScope.layoutStyleSection(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
     <ID>CyclomaticComplexMethod:McFeaturesSection.kt$fun UiScope.mcFeaturesSection(props: McFeaturesSection)</ID>
     <ID>CyclomaticComplexMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
@@ -23,7 +22,6 @@
     <ID>LongMethod:DragDropSection.kt$private fun UiScope.originalModeReorder( state: DndSectionState, sourceKey: Any?, onStart: (DndDemoItem, DragStartEvent) -> Unit, onDrag: (DragEvent) -> Unit, onEnd: (DragEndEvent) -> Unit, onLaneOver: (DragOverEvent) -> Unit, onLaneLeave: () -> Unit, onLaneDrop: (DropEvent) -> Unit, onCardOver: (String, Boolean, DragOverEvent) -> Unit, onCardDrop: (String, Boolean, DropEvent) -> Unit, laneIndicatorForCard: (String, Any?) -> DndLaneIndicator, shouldShowLaneAppendGap: (Any?) -> Boolean, )</ID>
     <ID>LongMethod:HooksSection.kt$private fun UiScope.overviewUseRef(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
     <ID>LongMethod:InputsGallerySection.kt$fun UiScope.inputsGallerySection(clippingScrollDemoText: String, onClippingScrollDemoTextChange: (String) -> Unit)</ID>
-    <ID>LongMethod:InteractionsSection.kt$fun UiScope.interactionsSection(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
     <ID>LongMethod:LayoutStyleSection.kt$fun UiScope.layoutStyleSection(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
     <ID>LongMethod:McFeaturesSection.kt$fun UiScope.mcFeaturesSection(props: McFeaturesSection)</ID>
     <ID>LongMethod:PositionedLayoutSection.kt$fun UiScope.positionedLayoutSection(viewportWidthPx: Int)</ID>
@@ -117,7 +115,6 @@
     <ID>MagicNumber:InspectorSection.kt$0x3338424F</ID>
     <ID>MagicNumber:InspectorSection.kt$0x665A9CE0</ID>
     <ID>MagicNumber:InspectorSection.kt$6</ID>
-    <ID>MagicNumber:InteractionsSection.kt$6</ID>
     <ID>MagicNumber:LayoutDebugSection.kt$148L</ID>
     <ID>MagicNumber:LayoutStyleSection.kt$148</ID>
     <ID>MagicNumber:LayoutStyleSection.kt$24</ID>
