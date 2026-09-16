@@ -4,7 +4,6 @@
   <CurrentIssues>
     <ID>CyclomaticComplexMethod:CapabilityChecklistCatalog.kt$CapabilityChecklistCatalog$fun capabilitiesForSection(section: DemoSection): Set&lt;CapabilityId></ID>
     <ID>CyclomaticComplexMethod:ContextMenuSection.kt$fun UiScope.contextMenuSection(onInfo: (String) -> Unit)</ID>
-    <ID>CyclomaticComplexMethod:CssCascadeSection.kt$fun UiScope.cssCascadeCombinatorsSection(onLogHook: (String, Event, String?) -> Unit)</ID>
     <ID>CyclomaticComplexMethod:DragDropSection.kt$fun UiScope.dragNDropSection( onInfo: (String) -> Unit, onClearLogs: () -> Unit, onLogHook: (String, Event, String?) -> Unit, )</ID>
     <ID>CyclomaticComplexMethod:EventFormatting.kt$fun formatEventLine(hookName: String, event: Event, note: String? = null): String</ID>
     <ID>CyclomaticComplexMethod:InputsGallerySection.kt$fun UiScope.inputsGallerySection(clippingScrollDemoText: String, onClippingScrollDemoTextChange: (String) -> Unit)</ID>
@@ -14,7 +13,6 @@
     <ID>LongMethod:CapabilityChecklistCatalog.kt$CapabilityChecklistCatalog$fun capabilitiesForSection(section: DemoSection): Set&lt;CapabilityId></ID>
     <ID>LongMethod:ContextMenuSection.kt$fun UiScope.contextMenuEntryTile(file: ContextMenuDemoFile)</ID>
     <ID>LongMethod:ContextMenuSection.kt$fun UiScope.contextMenuSection(onInfo: (String) -> Unit)</ID>
-    <ID>LongMethod:CssCascadeSection.kt$fun UiScope.cssCascadeCombinatorsSection(onLogHook: (String, Event, String?) -> Unit)</ID>
     <ID>LongMethod:DragDropSection.kt$fun UiScope.dragNDropSection( onInfo: (String) -> Unit, onClearLogs: () -> Unit, onLogHook: (String, Event, String?) -> Unit, )</ID>
     <ID>LongMethod:DragDropSection.kt$private fun UiScope.originalModeReorder( state: DndSectionState, sourceKey: Any?, onStart: (DndDemoItem, DragStartEvent) -> Unit, onDrag: (DragEvent) -> Unit, onEnd: (DragEndEvent) -> Unit, onLaneOver: (DragOverEvent) -> Unit, onLaneLeave: () -> Unit, onLaneDrop: (DropEvent) -> Unit, onCardOver: (String, Boolean, DragOverEvent) -> Unit, onCardDrop: (String, Boolean, DropEvent) -> Unit, laneIndicatorForCard: (String, Any?) -> DndLaneIndicator, shouldShowLaneAppendGap: (Any?) -> Boolean, )</ID>
     <ID>LongMethod:HooksSection.kt$private fun UiScope.overviewUseRef(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
