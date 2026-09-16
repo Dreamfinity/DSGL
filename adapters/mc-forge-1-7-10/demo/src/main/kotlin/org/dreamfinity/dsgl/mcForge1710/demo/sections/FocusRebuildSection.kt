@@ -12,6 +12,7 @@ import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.mcForge1710.demo.support.DEMO_MUTED
 
+@UiComponent
 fun UiScope.focusRebuildSection(
     renderPasses: Int,
     onManualInvalidate: (String) -> Unit,
@@ -40,99 +41,168 @@ fun UiScope.focusRebuildSection(
             flexDirection = FlexDirection.Column
         }
     }) {
-        text("Stable key focus test: focus first field, press Enter to rebuild, keep typing.")
-        text("Unstable key field changes key version and demonstrates focus/key instability.", {
-            style = { color = DEMO_MUTED }
+        focusRebuildIntro()
+        focusRebuildStatus(
+            renderPasses = renderPasses,
+            autoState = autoRebuildCounter,
+            manualInvalidates = manualInvalidateCount,
+            stableEnterRebuilds = focusStableEnterRebuilds,
+            focusKeyVersion = focusKeyVersion,
+        )
+        focusStableInput(
+            value = focusStableValue,
+            onValueChange = { next -> focusStableValue = next },
+            onEnter = {
+                focusStableEnterRebuilds += 1
+                requestLocalManualInvalidate("stable input Enter")
+            },
+            onLogHook = onLogHook,
+        )
+        focusUnstableInput(
+            value = focusUnstableValue,
+            focusKeyVersion = focusKeyVersion,
+            onValueChange = { next -> focusUnstableValue = next },
+            onLogHook = onLogHook,
+        )
+        focusRebuildActions(
+            onAutoState = {
+                autoRebuildCounter += 1
+                onInfo("Focus/Rebuild: state counter increment")
+            },
+            onManualInvalidateClick = {
+                requestLocalManualInvalidate("focus section button")
+                onInfo("Focus/Rebuild: manual invalidate button")
+            },
+        )
+        focusRebuildKeyControls(
+            lastManualReason = lastManualReason,
+            onBumpKey = {
+                focusKeyVersion += 1
+                requestLocalManualInvalidate("unstable key version changed")
+                onInfo("Focus/Rebuild: unstable key version=$focusKeyVersion")
+            },
+        )
+    }
+}
+
+@UiComponent
+private fun UiScope.focusRebuildIntro() {
+    text("Stable key focus test: focus first field, press Enter to rebuild, keep typing.")
+    text("Unstable key field changes key version and demonstrates focus/key instability.", {
+        style = { color = DEMO_MUTED }
+    })
+}
+
+@UiComponent
+private fun UiScope.focusRebuildStatus(
+    renderPasses: Int,
+    autoState: Int,
+    manualInvalidates: Int,
+    stableEnterRebuilds: Int,
+    focusKeyVersion: Int,
+) {
+    text(
+        "renderPasses=$renderPasses autoState=$autoState manualInvalidates=$manualInvalidates",
+        { style = { color = DEMO_MUTED } },
+    )
+    text(
+        "stableEnterRebuilds=$stableEnterRebuilds unstableKeyVersion=$focusKeyVersion",
+        { style = { color = DEMO_MUTED } },
+    )
+}
+
+@UiComponent
+private fun UiScope.focusStableInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onEnter: () -> Unit,
+    onLogHook: (String, Event, String?) -> Unit,
+) {
+    input(
+        InputType.Text(
+            value = value,
+            placeholder = "Stable key input (press Enter to rebuild)",
+        ),
+        {
+            key = "focus.stable.input"
+            style = { width = 100.percent }
+            onKeyDown = { event ->
+                if (event.keyCode == KeyCodes.ENTER) {
+                    onEnter()
+                    onLogHook("focus.stable.onKeyDown", event, "manual rebuild")
+                } else {
+                    onValueChange(applyTextMutation(value, event, maxLength = 28))
+                    onLogHook("focus.stable.onKeyDown", event, null)
+                }
+            }
+            onKeyUp = { event ->
+                onLogHook("focus.stable.onKeyUp", event, null)
+            }
+        },
+    )
+}
+
+/**
+ * The `key` here deliberately embeds [focusKeyVersion] so bumping it remounts the input and drops focus - that
+ * instability is the behaviour this demo exists to show. Do not stabilise it.
+ */
+@UiComponent
+private fun UiScope.focusUnstableInput(
+    value: String,
+    focusKeyVersion: Int,
+    onValueChange: (String) -> Unit,
+    onLogHook: (String, Event, String?) -> Unit,
+) {
+    input(
+        InputType.Text(
+            value = value,
+            placeholder = "Unstable key input",
+        ),
+        {
+            key = "focus.unstable.input.$focusKeyVersion"
+            style = { width = 100.percent }
+            onKeyDown = { event ->
+                onValueChange(applyTextMutation(value, event, maxLength = 28))
+                onLogHook("focus.unstable.onKeyDown", event, null)
+            }
+        },
+    )
+}
+
+@UiComponent
+private fun UiScope.focusRebuildActions(onAutoState: () -> Unit, onManualInvalidateClick: () -> Unit) {
+    div({
+        style = {
+            gap = 4.px
+            display = Display.Flex
+            flexDirection = FlexDirection.Row
+        }
+    }) {
+        button("Auto state +1", {
+            onMouseClick = { onAutoState() }
         })
+        button("Manual invalidate", {
+            onMouseClick = { onManualInvalidateClick() }
+        })
+    }
+}
 
+@UiComponent
+private fun UiScope.focusRebuildKeyControls(lastManualReason: String, onBumpKey: () -> Unit) {
+    div({
+        style = {
+            gap = 4.px
+            display = Display.Flex
+            flexDirection = FlexDirection.Row
+        }
+    }) {
+        button("Bump unstable key", {
+            onMouseClick = { onBumpKey() }
+        })
         text(
-            "renderPasses=$renderPasses autoState=$autoRebuildCounter manualInvalidates=$manualInvalidateCount",
+            "lastManualReason=$lastManualReason",
             { style = { color = DEMO_MUTED } },
         )
-        text(
-            "stableEnterRebuilds=$focusStableEnterRebuilds unstableKeyVersion=$focusKeyVersion",
-            { style = { color = DEMO_MUTED } },
-        )
-
-        input(
-            InputType.Text(
-                value = focusStableValue,
-                placeholder = "Stable key input (press Enter to rebuild)",
-            ),
-            {
-                key = "focus.stable.input"
-                style = { width = 100.percent }
-                onKeyDown = { event ->
-                    if (event.keyCode == KeyCodes.ENTER) {
-                        focusStableEnterRebuilds += 1
-                        requestLocalManualInvalidate("stable input Enter")
-                        onLogHook("focus.stable.onKeyDown", event, "manual rebuild")
-                    } else {
-                        focusStableValue = applyTextMutation(focusStableValue, event, maxLength = 28)
-                        onLogHook("focus.stable.onKeyDown", event, null)
-                    }
-                }
-                onKeyUp = { event ->
-                    onLogHook("focus.stable.onKeyUp", event, null)
-                }
-            },
-        )
-
-        input(
-            InputType.Text(
-                value = focusUnstableValue,
-                placeholder = "Unstable key input",
-            ),
-            {
-                key = "focus.unstable.input.$focusKeyVersion"
-                style = { width = 100.percent }
-                onKeyDown = { event ->
-                    focusUnstableValue = applyTextMutation(focusUnstableValue, event, maxLength = 28)
-                    onLogHook("focus.unstable.onKeyDown", event, null)
-                }
-            },
-        )
-
-        div({
-            style = {
-                gap = 4.px
-                display = Display.Flex
-                flexDirection = FlexDirection.Row
-            }
-        }) {
-            button("Auto state +1", {
-                onMouseClick = {
-                    autoRebuildCounter += 1
-                    onInfo("Focus/Rebuild: state counter increment")
-                }
-            })
-            button("Manual invalidate", {
-                onMouseClick = {
-                    requestLocalManualInvalidate("focus section button")
-                    onInfo("Focus/Rebuild: manual invalidate button")
-                }
-            })
-        }
-
-        div({
-            style = {
-                gap = 4.px
-                display = Display.Flex
-                flexDirection = FlexDirection.Row
-            }
-        }) {
-            button("Bump unstable key", {
-                onMouseClick = {
-                    focusKeyVersion += 1
-                    requestLocalManualInvalidate("unstable key version changed")
-                    onInfo("Focus/Rebuild: unstable key version=$focusKeyVersion")
-                }
-            })
-            text(
-                "lastManualReason=$lastManualReason",
-                { style = { color = DEMO_MUTED } },
-            )
-        }
     }
 }
 
