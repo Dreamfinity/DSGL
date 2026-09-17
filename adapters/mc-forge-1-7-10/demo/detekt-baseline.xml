@@ -4,21 +4,16 @@
   <CurrentIssues>
     <ID>CyclomaticComplexMethod:CapabilityChecklistCatalog.kt$CapabilityChecklistCatalog$fun capabilitiesForSection(section: DemoSection): Set&lt;CapabilityId></ID>
     <ID>CyclomaticComplexMethod:ContextMenuSection.kt$fun UiScope.contextMenuSection(onInfo: (String) -> Unit)</ID>
-    <ID>CyclomaticComplexMethod:DragDropSection.kt$fun UiScope.dragNDropSection( onInfo: (String) -> Unit, onClearLogs: () -> Unit, onLogHook: (String, Event, String?) -> Unit, )</ID>
     <ID>CyclomaticComplexMethod:EventFormatting.kt$fun formatEventLine(hookName: String, event: Event, note: String? = null): String</ID>
     <ID>CyclomaticComplexMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
     <ID>LargeClass:ShowcaseWindow.kt$ShowcaseWindow : DsglWindow</ID>
     <ID>LongMethod:CapabilityChecklistCatalog.kt$CapabilityChecklistCatalog$fun capabilitiesForSection(section: DemoSection): Set&lt;CapabilityId></ID>
     <ID>LongMethod:ContextMenuSection.kt$fun UiScope.contextMenuEntryTile(file: ContextMenuDemoFile)</ID>
     <ID>LongMethod:ContextMenuSection.kt$fun UiScope.contextMenuSection(onInfo: (String) -> Unit)</ID>
-    <ID>LongMethod:DragDropSection.kt$fun UiScope.dragNDropSection( onInfo: (String) -> Unit, onClearLogs: () -> Unit, onLogHook: (String, Event, String?) -> Unit, )</ID>
-    <ID>LongMethod:DragDropSection.kt$private fun UiScope.originalModeReorder( state: DndSectionState, sourceKey: Any?, onStart: (DndDemoItem, DragStartEvent) -> Unit, onDrag: (DragEvent) -> Unit, onEnd: (DragEndEvent) -> Unit, onLaneOver: (DragOverEvent) -> Unit, onLaneLeave: () -> Unit, onLaneDrop: (DropEvent) -> Unit, onCardOver: (String, Boolean, DragOverEvent) -> Unit, onCardDrop: (String, Boolean, DropEvent) -> Unit, laneIndicatorForCard: (String, Any?) -> DndLaneIndicator, shouldShowLaneAppendGap: (Any?) -> Boolean, )</ID>
     <ID>LongMethod:HooksSection.kt$private fun UiScope.overviewUseRef(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$private fun prepareCascadeStylesheet()</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$private fun prepareDemoStylesheet()</ID>
-    <ID>LongParameterList:DragDropSection.kt$( state: DndSectionState, boxKey: Any, title: String, boxId: String, color: Int, cards: List&lt;DndDemoItem>, onStart: (DndDemoItem, DragStartEvent) -> Unit, onDrag: (DragEvent) -> Unit, onEnd: (DragEndEvent) -> Unit, onBoxOver: (String, DragOverEvent) -> Unit, onBoxDrop: (String, DropEvent) -> Unit, onHoverZone: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit, )</ID>
-    <ID>LongParameterList:DragDropSection.kt$( state: DndSectionState, sourceKey: Any?, onStart: (DndDemoItem, DragStartEvent) -> Unit, onDrag: (DragEvent) -> Unit, onEnd: (DragEndEvent) -> Unit, onLaneOver: (DragOverEvent) -> Unit, onLaneLeave: () -> Unit, onLaneDrop: (DropEvent) -> Unit, onCardOver: (String, Boolean, DragOverEvent) -> Unit, onCardDrop: (String, Boolean, DropEvent) -> Unit, laneIndicatorForCard: (String, Any?) -> DndLaneIndicator, shouldShowLaneAppendGap: (Any?) -> Boolean, )</ID>
     <ID>MagicNumber:AnimationsSection.kt$0.5f</ID>
     <ID>MagicNumber:AnimationsSection.kt$0.65f</ID>
     <ID>MagicNumber:AnimationsSection.kt$1.08f</ID>
@@ -70,17 +65,6 @@
     <ID>MagicNumber:DisplaySection.kt$20</ID>
     <ID>MagicNumber:DisplaySection.kt$26</ID>
     <ID>MagicNumber:DisplaySection.kt$6</ID>
-    <ID>MagicNumber:DragDropSection.kt$0x2219222B</ID>
-    <ID>MagicNumber:DragDropSection.kt$0x2A9EC4E3</ID>
-    <ID>MagicNumber:DragDropSection.kt$0x44333F4D</ID>
-    <ID>MagicNumber:DragDropSection.kt$0x44405058</ID>
-    <ID>MagicNumber:DragDropSection.kt$0x553A4452</ID>
-    <ID>MagicNumber:DragDropSection.kt$0xFF</ID>
-    <ID>MagicNumber:DragDropSection.kt$12</ID>
-    <ID>MagicNumber:DragDropSection.kt$24</ID>
-    <ID>MagicNumber:DragDropSection.kt$4.0</ID>
-    <ID>MagicNumber:DragDropSection.kt$5</ID>
-    <ID>MagicNumber:DragDropSection.kt$96.0</ID>
     <ID>MagicNumber:DragNDropWindow.kt$32</ID>
     <ID>MagicNumber:EventFormatting.kt$118</ID>
     <ID>MagicNumber:EventFormatting.kt$32</ID>
