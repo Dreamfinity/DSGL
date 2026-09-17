@@ -3,13 +3,10 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>CyclomaticComplexMethod:CapabilityChecklistCatalog.kt$CapabilityChecklistCatalog$fun capabilitiesForSection(section: DemoSection): Set&lt;CapabilityId></ID>
-    <ID>CyclomaticComplexMethod:ContextMenuSection.kt$fun UiScope.contextMenuSection(onInfo: (String) -> Unit)</ID>
     <ID>CyclomaticComplexMethod:EventFormatting.kt$fun formatEventLine(hookName: String, event: Event, note: String? = null): String</ID>
     <ID>CyclomaticComplexMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
     <ID>LargeClass:ShowcaseWindow.kt$ShowcaseWindow : DsglWindow</ID>
     <ID>LongMethod:CapabilityChecklistCatalog.kt$CapabilityChecklistCatalog$fun capabilitiesForSection(section: DemoSection): Set&lt;CapabilityId></ID>
-    <ID>LongMethod:ContextMenuSection.kt$fun UiScope.contextMenuEntryTile(file: ContextMenuDemoFile)</ID>
-    <ID>LongMethod:ContextMenuSection.kt$fun UiScope.contextMenuSection(onInfo: (String) -> Unit)</ID>
     <ID>LongMethod:HooksSection.kt$private fun UiScope.overviewUseRef(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$private fun prepareCascadeStylesheet()</ID>
@@ -38,24 +35,6 @@
     <ID>MagicNumber:ColorPickerSection.kt$0.91f</ID>
     <ID>MagicNumber:ColorPickerSection.kt$0.96f</ID>
     <ID>MagicNumber:ColorPickerSection.kt$0.9f</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$0x66000000</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$11L</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$12L</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$13L</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$14L</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$15L</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$17L</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$18</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$18L</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$19</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$24</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$5</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$5L</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$6</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$6L</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$7</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$7L</ID>
-    <ID>MagicNumber:ContextMenuSection.kt$9L</ID>
     <ID>MagicNumber:DisplaySection.kt$0x00040401</ID>
     <ID>MagicNumber:DisplaySection.kt$0x000A0A00</ID>
     <ID>MagicNumber:DisplaySection.kt$0xFF3A4B60</ID>
@@ -107,7 +86,6 @@
     <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$7</ID>
     <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$9</ID>
     <ID>MagicNumber:TextWrapSection.kt$176L</ID>
-    <ID>ReturnCount:ContextMenuSection.kt$fun contextMenuCanDropIntoDirectory(entryId: String, destinationDirectoryId: String): Boolean</ID>
     <ID>TooManyFunctions:ShowcaseWindow.kt$ShowcaseWindow : DsglWindow</ID>
   </CurrentIssues>
 </SmellBaseline>
