@@ -14,10 +14,6 @@
     <ID>LongMethod:DragDropSection.kt$fun UiScope.dragNDropSection( onInfo: (String) -> Unit, onClearLogs: () -> Unit, onLogHook: (String, Event, String?) -> Unit, )</ID>
     <ID>LongMethod:DragDropSection.kt$private fun UiScope.originalModeReorder( state: DndSectionState, sourceKey: Any?, onStart: (DndDemoItem, DragStartEvent) -> Unit, onDrag: (DragEvent) -> Unit, onEnd: (DragEndEvent) -> Unit, onLaneOver: (DragOverEvent) -> Unit, onLaneLeave: () -> Unit, onLaneDrop: (DropEvent) -> Unit, onCardOver: (String, Boolean, DragOverEvent) -> Unit, onCardDrop: (String, Boolean, DropEvent) -> Unit, laneIndicatorForCard: (String, Any?) -> DndLaneIndicator, shouldShowLaneAppendGap: (Any?) -> Boolean, )</ID>
     <ID>LongMethod:HooksSection.kt$private fun UiScope.overviewUseRef(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
-    <ID>LongMethod:PositionedLayoutSection.kt$fun UiScope.positionedLayoutSection(viewportWidthPx: Int)</ID>
-    <ID>LongMethod:PositionedLayoutSection.kt$private fun UiScope.controls(props: ControlsProps)</ID>
-    <ID>LongMethod:PositionedLayoutSection.kt$private fun UiScope.stickyHorizontalGroup()</ID>
-    <ID>LongMethod:PositionedLayoutSection.kt$private fun UiScope.stickyVerticalGroup( onSetLastHover: (String) -> Unit, onSetLastClick: (String) -> Unit, stickyTopClicks: Int, onStickyTopClick: () -> Unit, )</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$private fun prepareCascadeStylesheet()</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$private fun prepareDemoStylesheet()</ID>
@@ -111,26 +107,6 @@
     <ID>MagicNumber:MsdfFontsSection.kt$48</ID>
     <ID>MagicNumber:MsdfFontsSection.kt$6</ID>
     <ID>MagicNumber:MsdfFontsSection.kt$9L</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$100</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$104</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$112</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$12</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$14</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$14L</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$18</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$18L</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$236</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$24</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$24L</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$26L</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$28</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$40</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$5</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$58</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$6</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$7</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$72</ID>
-    <ID>MagicNumber:PositionedLayoutSection.kt$999</ID>
     <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$0.35f</ID>
     <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$1.08f</ID>
     <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$12</ID>
