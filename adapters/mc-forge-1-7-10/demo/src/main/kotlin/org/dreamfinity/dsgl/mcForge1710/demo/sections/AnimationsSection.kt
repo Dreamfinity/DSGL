@@ -421,7 +421,8 @@ private fun UiScope.animationsDebugText(
             debug?.effectiveTransform?.let {
                 "tx=${it.translateX},ty=${it.translateY},sx=${it.scaleX},sy=${it.scaleY},rot=${it.rotateDeg}"
             } ?: "-"
-        "debug: hover=$hover toggle=$toggle " +
+        value =
+            "debug: hover=$hover toggle=$toggle " +
             "easing=${config.easingName} direction=${config.direction.name} fill=${config.fillMode.name} " +
             "play=${config.playState.name} iterations=${if (infinite) "infinite" else "3"} " +
             "activeTransitions=$transitionDebug activeKeyframes=$keyframesDebug " +
