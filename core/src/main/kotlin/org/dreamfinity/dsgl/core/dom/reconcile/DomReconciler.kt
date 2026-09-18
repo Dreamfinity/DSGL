@@ -151,10 +151,15 @@ object DomReconciler {
     }
 
     /**
-     * The node types still excluded from reuse. Both carry user-edited state - `RangeInputNode.value` and
-     * `CheckboxGroupNode`'s selection - with no controlled/uncontrolled distinction, so a sync cannot decide whether
-     * the template or the user should win. Resolving that is its own task; see the epic's
-     * `11-range-checkbox-controlled-semantics`.
+     * The node types still excluded from reuse.
+     *
+     * Not simply "they hold user-edited state" - so do the number and date inputs, which are reused and let the
+     * template win, exactly as the replace path did. These two need more than a mechanical sync first:
+     * `RangeInputNode` can be mid-drag while a reconcile runs (it posts input every pixel, which schedules the
+     * rebuild), and has no guard for that the way the text inputs have the caret guard; `CheckboxGroupNode` keeps
+     * its selection in a private set with no setter, so a sync has to live inside the class. Both also lack the
+     * controlled/uncontrolled flag that `ToggleNode` uses, which is the decision worth making while touching them
+     * rather than baking in today's behaviour. See the epic's `11-range-checkbox-controlled-semantics`.
      */
     private fun isReplaceOnlyType(node: DOMNode): Boolean = node is CheckboxGroupNode || node is RangeInputNode
 

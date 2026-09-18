@@ -545,9 +545,15 @@ open class SingleLineInputNode(
     }
 
     /**
-     * Copies the template's editable props onto this reused node. Subclasses override to add their own state, and
-     * must leave the node in the state a freshly built template node would have been in - that is what the
-     * reconciler's replace path produced before these types became reusable.
+     * Copies the template's presentation props and its controlled value onto this reused node.
+     *
+     * What it deliberately does **not** copy is the live editing session: caret index, selection anchor, blink
+     * clock, undo grouping and the dirty-since-focus flag all belong to the user's interaction, not to the
+     * template, so they survive the sync. That is the whole point of the `text` guard below - a template rebuilt
+     * with identical text must be a no-op.
+     *
+     * Subclasses override to add their own controlled state. Copy it verbatim from the template rather than
+     * re-deriving it, and let `super` run first so this guard keeps ownership of `text`.
      */
     internal open fun syncEditablePropsFrom(template: SingleLineInputNode) {
         placeholder = template.placeholder
