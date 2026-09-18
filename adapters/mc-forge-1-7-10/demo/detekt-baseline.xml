@@ -7,7 +7,6 @@
     <ID>CyclomaticComplexMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
     <ID>LargeClass:ShowcaseWindow.kt$ShowcaseWindow : DsglWindow</ID>
     <ID>LongMethod:CapabilityChecklistCatalog.kt$CapabilityChecklistCatalog$fun capabilitiesForSection(section: DemoSection): Set&lt;CapabilityId></ID>
-    <ID>LongMethod:HooksSection.kt$private fun UiScope.overviewUseRef(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit)</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$private fun prepareCascadeStylesheet()</ID>
     <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$private fun prepareDemoStylesheet()</ID>

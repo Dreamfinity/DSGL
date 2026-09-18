@@ -2,6 +2,7 @@ package org.dreamfinity.dsgl.mcForge1710.demo.examples.cookbook
 
 import org.dreamfinity.dsgl.core.DsglWindow
 import org.dreamfinity.dsgl.core.dom.elements.InputType
+import org.dreamfinity.dsgl.core.dsl.UiComponent
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.input
@@ -18,6 +19,7 @@ class RefUsageWindow : DsglWindow() {
         }
 }
 
+@UiComponent
 fun UiScope.focusRecipe() {
     val inputRef by useRef<ElementHandle>()
 

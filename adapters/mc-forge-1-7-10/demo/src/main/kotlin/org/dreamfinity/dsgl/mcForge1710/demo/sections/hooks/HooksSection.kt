@@ -6,6 +6,7 @@ import org.dreamfinity.dsgl.core.event.Event
 import org.dreamfinity.dsgl.core.hooks.createContext
 import org.dreamfinity.dsgl.core.hooks.provideContext
 import org.dreamfinity.dsgl.core.hooks.ref.ElementHandle
+import org.dreamfinity.dsgl.core.hooks.ref.Ref
 import org.dreamfinity.dsgl.core.hooks.ref.RefTarget
 import org.dreamfinity.dsgl.core.hooks.ref.useRef
 import org.dreamfinity.dsgl.core.hooks.useCallback
@@ -47,6 +48,7 @@ fun UiScope.hooksSection(onInfo: (String) -> Unit, onLogHook: (String, Event, St
     }
 }
 
+@UiComponent
 private fun UiScope.overviewUseRef(onInfo: (String) -> Unit, onLogHook: (String, Event, String?) -> Unit) {
     var refsInputValue by useState("Ref demo input")
     var refsRebuildCount by useState(0)
@@ -72,92 +74,31 @@ private fun UiScope.overviewUseRef(onInfo: (String) -> Unit, onLogHook: (String,
     }
 
     hookCard("useRef", "Object ref + callback ref + imperative handle checks") {
-        input(
-            InputType.Text(
-                value = refsInputValue,
-                placeholder = "Focusable input with stable key",
-            ),
-            {
-                key = "refs.input.primary"
-                onInput = { event ->
-                    refsInputValue = event.value
-                    onLogHook("refs.input.onInput", event, "value=${event.value}")
-                }
-            },
-            ref = inputRef,
+        refsPrimaryInput(
+            value = refsInputValue,
+            inputRef = inputRef,
+            onValueChange = { next -> refsInputValue = next },
+            onLogHook = onLogHook,
         )
-
-        div({
-            style = {
-                gap = 4.px
-                display = Display.Flex
-                flexDirection = FlexDirection.Row
-            }
-        }) {
-            button("Focus via ref", {
-                onMouseClick = {
-                    inputRef.current?.requestFocus()
-                    onInfo("Hooks/useRef: requestFocus() via object ref")
-                }
-            })
-            button("Rebuild", {
-                onMouseClick = {
-                    refsRebuildCount += 1
-                }
-            })
-            button(if (refsCallbackMounted) "Unmount callback target" else "Mount callback target", {
-                onMouseClick = {
-                    refsCallbackMounted = !refsCallbackMounted
-                    onInfo("Hooks/useRef callback target mounted=$refsCallbackMounted")
-                }
-            })
-        }
-
-        text({
-            val hasRef = inputRef.current != null
-            value = "objectRef.current set=$hasRef rebuilds=$refsRebuildCount"
-            style = { color = DEMO_MUTED }
-        })
-
-        div(
-            {
-                key = "refs.bounds.panel"
-                style = {
-                    padding = 4.px
-                    backgroundColor = 0xFF313844.toInt()
-                }
+        refsActionRow(
+            callbackMounted = refsCallbackMounted,
+            onFocus = {
+                inputRef.current?.requestFocus()
+                onInfo("Hooks/useRef: requestFocus() via object ref")
             },
-            ref = panelRef,
-        ) {
-            text("Bounds target panel", { style = { color = 0xFFE2EAFF.toInt() } })
-        }
-
-        text({
-            val bounds = panelRef.current?.bounds
-            value =
-                if (bounds == null) {
-                    "panelRef.current: null"
-                } else {
-                    "panelRef.bounds: x=${bounds.x} y=${bounds.y} w=${bounds.width} h=${bounds.height}"
-                }
-            style = { color = DEMO_MUTED }
-        })
-
+            onRebuild = { refsRebuildCount += 1 },
+            // The toggle reads the value it just wrote, so it has to stay in this scope: splitting the write from
+            // the read would log the previous state.
+            onToggleCallbackTarget = {
+                refsCallbackMounted = !refsCallbackMounted
+                onInfo("Hooks/useRef callback target mounted=$refsCallbackMounted")
+            },
+        )
+        refsObjectRefStatus(inputRef, refsRebuildCount)
+        refsBoundsPanel(panelRef)
         if (refsCallbackMounted) {
-            div(
-                {
-                    key = "refs.callback.target"
-                    style = {
-                        backgroundColor = 0xFF2F3C2F.toInt()
-                        padding = 4.px
-                    }
-                },
-                ref = refsCallbackRef,
-            ) {
-                text("Callback ref target", { style = { color = 0xFFC5E8C5.toInt() } })
-            }
+            refsCallbackTarget(refsCallbackRef)
         }
-
         text(
             "callback attaches=$refsCallbackAttachCount detaches=$refsCallbackDetachCount last=$refsCallbackLast",
             { style = { color = DEMO_MUTED } },
@@ -165,6 +106,98 @@ private fun UiScope.overviewUseRef(onInfo: (String) -> Unit, onLogHook: (String,
     }
 }
 
+private fun UiScope.refsPrimaryInput(
+    value: String,
+    inputRef: Ref<ElementHandle>,
+    onValueChange: (String) -> Unit,
+    onLogHook: (String, Event, String?) -> Unit,
+) {
+    input(
+        InputType.Text(
+            value = value,
+            placeholder = "Focusable input with stable key",
+        ),
+        {
+            key = "refs.input.primary"
+            onInput = { event ->
+                onValueChange(event.value)
+                onLogHook("refs.input.onInput", event, "value=${event.value}")
+            }
+        },
+        ref = inputRef,
+    )
+}
+
+private fun UiScope.refsActionRow(
+    callbackMounted: Boolean,
+    onFocus: () -> Unit,
+    onRebuild: () -> Unit,
+    onToggleCallbackTarget: () -> Unit,
+) {
+    div({
+        style = {
+            gap = 4.px
+            display = Display.Flex
+            flexDirection = FlexDirection.Row
+        }
+    }) {
+        button("Focus via ref", { onMouseClick = { onFocus() } })
+        button("Rebuild", { onMouseClick = { onRebuild() } })
+        button(if (callbackMounted) "Unmount callback target" else "Mount callback target", {
+            onMouseClick = { onToggleCallbackTarget() }
+        })
+    }
+}
+
+private fun UiScope.refsObjectRefStatus(inputRef: Ref<ElementHandle>, rebuildCount: Int) {
+    text({
+        val hasRef = inputRef.current != null
+        value = "objectRef.current set=$hasRef rebuilds=$rebuildCount"
+        style = { color = DEMO_MUTED }
+    })
+}
+
+private fun UiScope.refsBoundsPanel(panelRef: Ref<ElementHandle>) {
+    div(
+        {
+            key = "refs.bounds.panel"
+            style = {
+                padding = 4.px
+                backgroundColor = 0xFF313844.toInt()
+            }
+        },
+        ref = panelRef,
+    ) {
+        text("Bounds target panel", { style = { color = 0xFFE2EAFF.toInt() } })
+    }
+    text({
+        val bounds = panelRef.current?.bounds
+        value =
+            if (bounds == null) {
+                "panelRef.current: null"
+            } else {
+                "panelRef.bounds: x=${bounds.x} y=${bounds.y} w=${bounds.width} h=${bounds.height}"
+            }
+        style = { color = DEMO_MUTED }
+    })
+}
+
+private fun UiScope.refsCallbackTarget(callbackRef: RefTarget<ElementHandle>) {
+    div(
+        {
+            key = "refs.callback.target"
+            style = {
+                backgroundColor = 0xFF2F3C2F.toInt()
+                padding = 4.px
+            }
+        },
+        ref = callbackRef,
+    ) {
+        text("Callback ref target", { style = { color = 0xFFC5E8C5.toInt() } })
+    }
+}
+
+@UiComponent
 private fun UiScope.overviewUseState() {
     var hooksStateDemoMounted by useState(true)
     hookCard("useState", "Local state + disappearance/reappearance reset") {
@@ -207,6 +240,7 @@ private fun UiScope.overviewUseState() {
     }
 }
 
+@UiComponent
 private fun UiScope.overviewUseMemo() {
     var hooksMemoBase by useState(2)
     var hooksMemoMultiplier by useState(3)
@@ -246,6 +280,7 @@ private fun UiScope.overviewUseMemo() {
     }
 }
 
+@UiComponent
 private fun UiScope.overviewUseCallback() {
     var hooksCallbackDep by useState(0)
     var hooksCallbackNoise by useState(0)
@@ -300,6 +335,7 @@ private fun UiScope.overviewUseCallback() {
     }
 }
 
+@UiComponent
 private fun UiScope.overviewUseReducer() {
     var hooksReducerMounted by useState(true)
     var hooksReducerNoise by useState(0)
@@ -356,6 +392,7 @@ private fun UiScope.overviewUseReducer() {
     }
 }
 
+@UiComponent
 private fun UiScope.overviewUseContext() {
     var hooksContextProviderMounted by useState(true)
     var hooksContextNestedOverride by useState(false)
@@ -404,6 +441,7 @@ private fun UiScope.overviewUseContext() {
     }
 }
 
+@UiComponent
 private fun UiScope.overviewUseEffect() {
     var hooksEffectMounted by useState(true)
     var hooksEffectDep by useState(0)

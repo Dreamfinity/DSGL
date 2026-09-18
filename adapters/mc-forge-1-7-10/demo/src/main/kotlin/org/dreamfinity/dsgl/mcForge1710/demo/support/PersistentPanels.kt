@@ -1,6 +1,7 @@
 package org.dreamfinity.dsgl.mcForge1710.demo.support
 
 import org.dreamfinity.dsgl.core.DsglColors
+import org.dreamfinity.dsgl.core.dsl.UiComponent
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.div
@@ -8,6 +9,7 @@ import org.dreamfinity.dsgl.core.dsl.text
 import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 
+@UiComponent
 fun UiScope.renderEventInspectorPanel(
     eventLogs: List<EventLogEntry>,
     maxEventLogs: Int,
@@ -55,6 +57,7 @@ fun UiScope.renderEventInspectorPanel(
     }
 }
 
+@UiComponent
 fun UiScope.renderChecklistPanel(
     implementedCapabilities: Set<CapabilityId>,
     checklistPage: Int,

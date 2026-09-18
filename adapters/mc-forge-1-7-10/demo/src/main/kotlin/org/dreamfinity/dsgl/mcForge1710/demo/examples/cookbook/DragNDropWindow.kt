@@ -7,6 +7,7 @@ import org.dreamfinity.dsgl.core.dnd.applyDraggable
 import org.dreamfinity.dsgl.core.dnd.applyDroppable
 import org.dreamfinity.dsgl.core.dnd.useDraggable
 import org.dreamfinity.dsgl.core.dnd.useDroppable
+import org.dreamfinity.dsgl.core.dsl.UiComponent
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.dsl.itemStack
@@ -31,6 +32,7 @@ private data class Card(
     val label: String,
 )
 
+@UiComponent
 fun UiScope.dragBucketRecipe() {
     var lane by useState(listOf(Card("apple", "Apple"), Card("bread", "Bread")))
     var done by useState(emptyList<Card>())

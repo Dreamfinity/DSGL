@@ -3,6 +3,7 @@ package org.dreamfinity.dsgl.mcForge1710.demo.examples.cookbook
 import org.dreamfinity.dsgl.core.DsglWindow
 import org.dreamfinity.dsgl.core.contextmenu.contextMenu
 import org.dreamfinity.dsgl.core.dom.onContextMenu
+import org.dreamfinity.dsgl.core.dsl.UiComponent
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.dsl.text
@@ -19,6 +20,7 @@ class ContextMenuWindow : DsglWindow() {
         }
 }
 
+@UiComponent
 fun UiScope.contextMenuRecipe() {
     var lastAction by useState("none")
 

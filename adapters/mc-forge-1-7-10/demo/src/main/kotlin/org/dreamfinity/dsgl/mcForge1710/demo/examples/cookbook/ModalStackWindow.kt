@@ -7,6 +7,7 @@ import org.dreamfinity.dsgl.core.components.modal.modalFooter
 import org.dreamfinity.dsgl.core.components.modal.modalHeader
 import org.dreamfinity.dsgl.core.components.modal.modalPortal
 import org.dreamfinity.dsgl.core.components.modal.modalTitle
+import org.dreamfinity.dsgl.core.dsl.UiComponent
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.text
@@ -22,6 +23,7 @@ class ModalStackWindow : DsglWindow() {
         }
 }
 
+@UiComponent
 private fun UiScope.modalStackRecipe() {
     var modals by useState(emptyList<ModalSpec>())
 
