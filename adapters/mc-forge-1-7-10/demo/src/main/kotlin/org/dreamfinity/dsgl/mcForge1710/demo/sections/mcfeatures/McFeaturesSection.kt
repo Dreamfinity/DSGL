@@ -66,7 +66,12 @@ fun UiScope.mcFeaturesSection(props: McFeaturesSection) {
         )
         mcRotationButtons(
             onAdjustYaw = { delta -> itemRotY = normalizedYaw(itemRotY, delta) },
-            onAdjustPitch = { delta -> itemRotX = clampedPitch(itemRotX, delta) },
+            onAdjustPitch = { delta ->
+                itemRotX = clampedPitch(itemRotX, delta)
+                // Not a no-op: the yaw slider tops out at exactly 360, and the pre-split `adjustItemRotation`
+                // rewrote both axes, so any rotation step folded 360 back to 0. Keep that.
+                itemRotY = normalizedYaw(itemRotY, 0.0)
+            },
             onReset = {
                 itemRotY = DEFAULT_ROT_Y
                 itemRotX = DEFAULT_ROT_X
