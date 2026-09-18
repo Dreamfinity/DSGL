@@ -142,14 +142,11 @@ private fun UiScope.dropBoxCards(
                     onDrag = { event -> store.handleDndDrag(event) },
                     onDragEnd = { event -> store.handleDndEnd(event) },
                 )
-            key(item.id) {
-                cardWithItem(
-                    item = item,
-                    cardKey = "dnd.box.$boxId.card.${item.id}",
-                    draggable = draggable,
-                    highlighted = false,
-                )
-            }
+            cardWithItem(
+                CardWithItemProps(item = item, dragDescriptor = draggable).apply {
+                    key = "dnd.box.$boxId.card.${item.id}"
+                },
+            )
         }
         if (cards.size > BOX_VISIBLE_CARDS) {
             text("+${cards.size - BOX_VISIBLE_CARDS}", { style = { this.color = DEMO_MUTED } })
@@ -157,18 +154,18 @@ private fun UiScope.dropBoxCards(
     }
 }
 
+/**
+ * Identity comes from `props.key`: the compiler plugin reads it off the props object and uses it as the component's
+ * sibling key, and the same value is forwarded as the root DOM key below.
+ */
 @UiComponent
-internal fun UiScope.cardWithItem(
-    item: DndDemoItem,
-    cardKey: Any,
-    draggable: Draggable? = null,
-    sortable: Sortable? = null,
-    draggableEnabled: Boolean = true,
-    highlighted: Boolean,
-    insertionIndicator: DndLaneIndicator = DndLaneIndicator.NONE,
-    extraListeners: DndListeners = DndListeners(),
-) {
-    val draggingThis = sortable?.isDragging ?: draggable?.isDragging ?: DndSystem.monitor(cardKey).isDragging
+internal fun UiScope.cardWithItem(props: CardWithItemProps) {
+    val item = props.item
+    val cardKey = props.key ?: item.id
+    val draggingThis =
+        props.sortDescriptor?.isDragging
+            ?: props.dragDescriptor?.isDragging
+            ?: DndSystem.monitor(cardKey).isDragging
     val accent = itemAccentColor(item.id)
     val base = itemBaseColor(item.id)
     div({
@@ -187,7 +184,7 @@ internal fun UiScope.cardWithItem(
             backgroundColor =
                 when {
                     draggingThis -> lighten(base, HIGHLIGHT_DELTA + DRAGGING_EXTRA_DELTA)
-                    highlighted -> lighten(base, HIGHLIGHT_DELTA)
+                    props.highlighted -> lighten(base, HIGHLIGHT_DELTA)
                     else -> base
                 }
             border {
@@ -195,17 +192,17 @@ internal fun UiScope.cardWithItem(
                 color = accent
             }
             borderRadius = 3.px
-            applyInsertionGap(insertionIndicator)
+            applyInsertionGap(props.insertionIndicator)
         }
         when {
-            sortable != null -> applySortable(sortable)
-            draggable != null -> applyDraggable(draggable)
-            else -> this.draggable = draggableEnabled
+            props.sortDescriptor != null -> applySortable(props.sortDescriptor)
+            props.dragDescriptor != null -> applyDraggable(props.dragDescriptor)
+            else -> this.draggable = props.draggableEnabled
         }
-        if (!draggableEnabled) {
+        if (!props.draggableEnabled) {
             this.draggable = false
         }
-        applyDndListeners(extraListeners)
+        applyDndListeners(props.extraListeners)
     }) {
         div({
             key = "$cardKey.accent"

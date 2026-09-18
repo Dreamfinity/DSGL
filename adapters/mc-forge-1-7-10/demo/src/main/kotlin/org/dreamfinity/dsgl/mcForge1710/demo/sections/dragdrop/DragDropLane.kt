@@ -105,34 +105,35 @@ private fun UiScope.laneCard(store: DndStore, item: DndDemoItem, sourceKey: Any?
             hideSourceWhileDragging = true,
         )
     cardWithItem(
-        item = item,
-        cardKey = "dnd.lane.card.${item.id}",
-        sortable = sortable,
-        draggableEnabled = !isDraggedItem,
-        highlighted = indicator != DndLaneIndicator.NONE,
-        insertionIndicator = indicator,
-        extraListeners =
-            DndListeners(
-                onDragStart = { event -> store.handleDndStart(item, event) },
-                onDrag = { event -> store.handleDndDrag(event) },
-                onDragEnd = { event -> store.handleDndEnd(event) },
-                onDragOver =
-                    if (isDraggedItem) {
-                        null
-                    } else {
-                        { event ->
-                            store.handleDndCardReorderOver(item.id, resolveInsertAfter(event), event)
-                        }
-                    },
-                onDrop =
-                    if (isDraggedItem) {
-                        null
-                    } else {
-                        { event ->
-                            store.handleDndCardReorderDrop(item.id, resolveInsertAfter(event), event)
-                        }
-                    },
-            ),
+        CardWithItemProps(
+            item = item,
+            sortDescriptor = sortable,
+            draggableEnabled = !isDraggedItem,
+            highlighted = indicator != DndLaneIndicator.NONE,
+            insertionIndicator = indicator,
+            extraListeners =
+                DndListeners(
+                    onDragStart = { event -> store.handleDndStart(item, event) },
+                    onDrag = { event -> store.handleDndDrag(event) },
+                    onDragEnd = { event -> store.handleDndEnd(event) },
+                    onDragOver =
+                        if (isDraggedItem) {
+                            null
+                        } else {
+                            { event ->
+                                store.handleDndCardReorderOver(item.id, resolveInsertAfter(event), event)
+                            }
+                        },
+                    onDrop =
+                        if (isDraggedItem) {
+                            null
+                        } else {
+                            { event ->
+                                store.handleDndCardReorderDrop(item.id, resolveInsertAfter(event), event)
+                            }
+                        },
+                ),
+        ).apply { key = "dnd.lane.card.${item.id}" },
     )
 }
 

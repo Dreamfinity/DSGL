@@ -2,6 +2,10 @@ package org.dreamfinity.dsgl.mcForge1710.demo.sections.dragdrop
 
 import net.minecraft.init.Items
 import net.minecraft.item.ItemStack
+import org.dreamfinity.dsgl.core.dnd.DndListeners
+import org.dreamfinity.dsgl.core.dnd.Draggable
+import org.dreamfinity.dsgl.core.dnd.Sortable
+import org.dreamfinity.dsgl.core.dsl.ComponentProps
 import org.dreamfinity.dsgl.core.event.Event
 import org.dreamfinity.dsgl.mcForge1710.McItemStackRef
 
@@ -101,3 +105,18 @@ internal fun defaultDndItems(): List<DndDemoItem> =
             stack = McItemStackRef(ItemStack(Items.diamond, 1, 0)),
         ),
     )
+
+/**
+ * Props for [cardWithItem]. Extending [ComponentProps] means the inherited `key` seeds the component's sibling
+ * identity as well as the root DOM node's key, so one value drives both - no `key(id) {}` wrap needed at the call
+ * site. [dragDescriptor] cannot be called `draggable`: [ComponentProps] already declares a `draggable: Boolean`.
+ */
+internal data class CardWithItemProps(
+    val item: DndDemoItem,
+    val dragDescriptor: Draggable? = null,
+    val sortDescriptor: Sortable? = null,
+    val draggableEnabled: Boolean = true,
+    val highlighted: Boolean = false,
+    val insertionIndicator: DndLaneIndicator = DndLaneIndicator.NONE,
+    val extraListeners: DndListeners = DndListeners(),
+) : ComponentProps()
