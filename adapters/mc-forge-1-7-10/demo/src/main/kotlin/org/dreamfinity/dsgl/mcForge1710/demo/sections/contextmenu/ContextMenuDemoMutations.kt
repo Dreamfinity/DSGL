@@ -86,15 +86,6 @@ internal fun ContextMenuStore.createFile(parentId: String = state.currentDirecto
     recordAction("background", "new file $name")
 }
 
-internal fun ContextMenuStore.openFile(file: ContextMenuDemoFile) {
-    if (file.isDirectory) {
-        openDirectory(file.id, pushHistory = true)
-        return
-    }
-    state = state.copy(fileSelection = file.name)
-    recordAction(file.name, "open")
-}
-
 internal fun ContextMenuStore.beginRename(file: ContextMenuDemoFile) {
     if (file.locked) return
     state =
