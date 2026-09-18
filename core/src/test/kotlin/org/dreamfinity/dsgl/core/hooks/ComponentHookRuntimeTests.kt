@@ -97,6 +97,59 @@ class ComponentHookRuntimeTests {
     }
 
     @Test
+    fun `component tree lists siblings in current render order, not creation order`() {
+        val runtime = ComponentHookRuntime()
+        val owner = Any()
+
+        render(runtime, owner) {
+            listOf("a", "b", "c").forEach { id -> withComponentInstance("row", key = id) { } }
+        }
+        assertEquals(
+            listOf("root", "row[key=a]", "row[key=b]", "row[key=c]"),
+            runtime
+                .inspectComponentTree()
+                .components
+                .map { it.path },
+        )
+
+        // Same three components, reordered. Their contexts are reused, so a map keyed by identity still holds them in
+        // creation order - the snapshot must not.
+        render(runtime, owner) {
+            listOf("c", "a", "b").forEach { id -> withComponentInstance("row", key = id) { } }
+        }
+        assertEquals(
+            listOf("root", "row[key=c]", "row[key=a]", "row[key=b]"),
+            runtime
+                .inspectComponentTree()
+                .components
+                .map { it.path },
+            "Components tab must follow the render, not the order the contexts were first created",
+        )
+    }
+
+    @Test
+    fun `component tree drops a sibling that stopped rendering and places a new one in render order`() {
+        val runtime = ComponentHookRuntime()
+        val owner = Any()
+
+        render(runtime, owner) {
+            listOf("a", "b").forEach { id -> withComponentInstance("row", key = id) { } }
+        }
+
+        render(runtime, owner) {
+            listOf("z", "a").forEach { id -> withComponentInstance("row", key = id) { } }
+        }
+        assertEquals(
+            listOf("root", "row[key=z]", "row[key=a]"),
+            runtime
+                .inspectComponentTree()
+                .components
+                .map { it.path },
+            "A component that stopped rendering must disappear, and a new one must sort by where it rendered",
+        )
+    }
+
+    @Test
     fun `custom hook delegated scope contributes named nested path`() {
         val runtime = ComponentHookRuntime()
         val owner = Any()

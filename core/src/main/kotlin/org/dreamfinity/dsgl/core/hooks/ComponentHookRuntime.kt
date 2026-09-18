@@ -269,11 +269,21 @@ internal class ComponentHookContext(
     var lastVisitedRenderEpoch: Long = -1L
         private set
 
+    /**
+     * Position of this component in the current render's depth-first entry sequence. Component contexts are stored in
+     * a map keyed by identity, whose iteration order is first-creation order and therefore says nothing about where a
+     * component sits today - so devtools sorts on this to show the live tree instead. Paired with
+     * [lastVisitedRenderEpoch] because a context can outlive its render on the abort paths in `endRender`.
+     */
+    var lastEntryOrder: Int = -1
+        private set
+
     var renderCount: Long = 0L
         private set
 
-    fun beginRender(renderEpoch: Long) {
+    fun beginRender(renderEpoch: Long, entryOrder: Int) {
         lastVisitedRenderEpoch = renderEpoch
+        lastEntryOrder = entryOrder
         renderCount += 1L
         claimedPathsThisRender.clear()
         syntheticCounterByScope.clear()
@@ -479,6 +489,10 @@ internal class ComponentHookRuntime {
 
     private val contextsByComponent: MutableMap<ComponentInstanceId, ComponentHookContext> = linkedMapOf()
     private val enteredComponentIdsThisRender: MutableSet<ComponentInstanceId> = linkedSetOf()
+
+    // Depth-first entry counter for the current render, stamped onto each context so devtools can order siblings by
+    // where they sit now rather than by when they were first created.
+    private var componentEntryCounterThisRender: Int = 0
     private val componentStack: ArrayDeque<ComponentFrame> = ArrayDeque()
 
     // Sibling key supplied by `UiScope.key {}`: applies to bridge-opened component frames that are direct children of
@@ -524,10 +538,11 @@ internal class ComponentHookRuntime {
         pendingComponentKeyDepth = -1
         pendingStorageHookBindings.clear()
         renderEffectRegistrations.clear()
+        componentEntryCounterThisRender = 0
 
         val rootId = ComponentInstanceId.root(owner)
         val rootContext = contextsByComponent.getOrPut(rootId) { ComponentHookContext(rootId) }
-        rootContext.beginRender(renderEpoch)
+        rootContext.beginRender(renderEpoch, componentEntryCounterThisRender++)
         enteredComponentIdsThisRender.add(rootId)
         componentStack.addLast(
             ComponentFrame(
@@ -870,23 +885,38 @@ internal class ComponentHookRuntime {
 
     fun debugTotalEntryCount(): Int = contextsByComponent.values.sumOf { context -> context.entryCount() }
 
+    /**
+     * Snapshot of the component tree for devtools, with siblings in **current render order**.
+     *
+     * `contextsByComponent` is keyed by identity, so its iteration order is first-creation order: a component that
+     * survives a sibling reorder keeps its original slot and the tree stops matching the screen. Sorting by
+     * [ComponentHookContext.lastEntryOrder] restores the depth-first order the render actually took, and
+     * `orderComponentsDepthFirst` preserves it because it groups children in input order. The epoch is the primary
+     * key because `endRender` skips its eviction sweep when a render aborts for a hot-reload remount or throws inside
+     * a component scope, which can leave a context carrying a stamp from an older render.
+     *
+     * Entry order equals DOM order wherever DOM order is defined, and is the only order available for the component
+     * frames that emit no DOM at all - the drag-and-drop hooks each open one.
+     */
     internal fun inspectComponentTree(): ComponentTreeSnapshot {
         val rootPath = ComponentInstanceId.root(this).debugPath()
         val components =
-            contextsByComponent.values.map { context ->
-                val display = componentDisplay(context, rootPath)
-                ComponentSnapshot(
-                    path = display.path,
-                    parentPath = display.parentPath,
-                    label = display.label,
-                    depth = display.depth,
-                    hooks =
-                        context.inspectionEntries().map { (hookPath, entry) ->
-                            hookCellSnapshot(hookPath.toString(), entry)
-                        },
-                    instanceId = context.componentId,
-                )
-            }
+            contextsByComponent.values
+                .sortedWith(compareBy({ it.lastVisitedRenderEpoch }, { it.lastEntryOrder }))
+                .map { context ->
+                    val display = componentDisplay(context, rootPath)
+                    ComponentSnapshot(
+                        path = display.path,
+                        parentPath = display.parentPath,
+                        label = display.label,
+                        depth = display.depth,
+                        hooks =
+                            context.inspectionEntries().map { (hookPath, entry) ->
+                                hookCellSnapshot(hookPath.toString(), entry)
+                            },
+                        instanceId = context.componentId,
+                    )
+                }
         return buildComponentTreeSnapshot(components)
     }
 
@@ -1380,7 +1410,7 @@ internal class ComponentHookRuntime {
             )
         }
         val childContext = contextsByComponent.getOrPut(childId) { ComponentHookContext(childId) }
-        childContext.beginRender(renderEpoch)
+        childContext.beginRender(renderEpoch, componentEntryCounterThisRender++)
         val childFrame =
             ComponentFrame(
                 componentId = childId,
