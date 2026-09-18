@@ -7,7 +7,10 @@ platform-specific render commands, with Minecraft 1.7.10 support provided by the
 Modules:
 
 - `core`: Platform-agnostic UI tree, layout, events, and render commands.
-- `mc-forge-1-7-10`: Minecraft 1.7.10 host and renderer that turns render commands into MC calls.
+- `adapters/mc-forge-1-7-10`: Minecraft 1.7.10 host and renderer that turns render commands into MC calls.
+- `adapters/mc-forge-1-7-10/demo`: Demo mod and showcase window used as a manual playground.
+- `dsgl-compiler-plugin`: Kotlin K2 plugin backing the `@UiComponent` annotation.
+- `dsgl-hot-reload-agent`: Native Rust JVMTI agent for hot-reload signalling.
 
 ## Quick Start
 

@@ -22,6 +22,9 @@ These areas are used across core + demo and have broad test coverage:
   cases
 - color picker flows (especially popup/eyedropper interactions across domain portal ownership)
 - hot-reload integration path (stable enough for local development, but dependent on external agent/build workflow)
+- the `@UiComponent` compiler plugin and the `key(id) { ... }` / `ComponentProps.key` identity mechanisms; K2 only,
+  applied per module, and not published to a repository yet (see
+  [Devtools inspector and components](devtools-inspector.md))
 - Debug-owned select/dropdown portal support is intentionally unsupported until Debug UI needs select/dropdown components
 
 These areas are public and tested, but still advanced and more likely to evolve than baseline DSL/state/style/layout

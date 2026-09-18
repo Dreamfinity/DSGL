@@ -191,4 +191,9 @@ override fun render(): DomTree = ui {
 
 ![img](images/quickstart-reusable-component.png)
 
+Each call gets its own `count`, because the two instances have separate component identities. Inside the DSGL build
+you can also annotate the function with `@UiComponent` so it appears by name in the devtools Components tab - that
+plugin is not published for external consumers yet. See
+[Devtools inspector and components](devtools-inspector.md).
+
 Next: [State and reactivity](state-reactivity.md).

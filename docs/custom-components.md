@@ -141,7 +141,9 @@ Important hook-runtime caveat:
 - Sibling hook-using custom `UiScope` components are automatically separated into distinct component-instance scopes.
 - If no explicit instance scope/key exists, repeated siblings from the same invocation site use ordinal fallback
   identity.
-- Reordering unkeyed siblings is intentionally position-sensitive (state follows position).
+- Reordering unkeyed siblings is intentionally position-sensitive (state follows position). Give the instance an
+  explicit identity - `key(id) { ... }` at the call site, or a `ComponentProps.key` - to make state follow the
+  item instead.
 - Some advanced DSGL utilities (for example, DnD hooks) create internal component scopes themselves.
 - For your own reusable components, avoid relying on internal hook-runtime scoping APIs.
 

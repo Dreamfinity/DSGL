@@ -253,5 +253,7 @@ sources exist.
 - Style runtime: `core/src/main/kotlin/org/dreamfinity/dsgl/core/style/StyleEngine.kt`
 - Stylesheet loading: `core/src/main/kotlin/org/dreamfinity/dsgl/core/style/StylesheetManager.kt`
 - Hook lifecycle runtime: `core/src/main/kotlin/org/dreamfinity/dsgl/core/hooks/ComponentHookRuntime.kt`
+- `@UiComponent` transform: `dsgl-compiler-plugin/src/main/kotlin/org/dreamfinity/dsgl/compiler/`
+- Devtools inspector (written in the DSGL DSL): `core/src/main/kotlin/org/dreamfinity/dsgl/core/inspector/declarative/`
 - Portal input capture: `core/src/main/kotlin/org/dreamfinity/dsgl/core/portal/input/PointerCaptureSession.kt`
 - Application portal host + DnD ghost controller: `core/src/main/kotlin/org/dreamfinity/dsgl/core/portal/ApplicationPortalHost.kt`

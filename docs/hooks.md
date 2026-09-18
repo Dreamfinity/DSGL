@@ -24,6 +24,9 @@ These rules are enforced by `ComponentHookRuntime` and tests:
 - For unkeyed inferred component siblings from the same invocation site, instance identity falls back to ordinal
   position in that parent scope
 - Reordering unkeyed siblings is position-sensitive: state follows position, not semantic item identity
+- To opt out, give the instance an explicit identity - a `key(id) { ... }` block at the call site, or the `key`
+  of a `ComponentProps` object it receives - and state follows the item instead. See
+  [Devtools inspector and components](devtools-inspector.md)
 - For storage-backed delegated hooks, hook path comes from delegated property name
 - For unnamed hooks (`useReducer`, `useEffect`, `useEffectEveryCommit`), hook path is synthetic (`useReducer#0`,
   `useEffect#0`, ...), so call order inside a scope matters
@@ -531,7 +534,8 @@ Persistence across rebuilds:
 - Keep hook calls deterministic for each component instance.
 - Use stable keys/component identity where you expect state persistence.
 - For repeated unkeyed sibling component calls, expect ordinal fallback semantics and position-based rebinding on
-  reorder.
+  reorder. Wrap the call in `key(id) { ... }`, or pass a props object carrying a `key`, when you need state to
+  follow the item.
 - Use `by` for storage-backed hooks.
 - Treat DnD hooks as advanced descriptor APIs, not as a generic public portal/runtime framework.
 - For runtime behaviour details around rebuild triggers, see [State and reactivity](state-reactivity.md).

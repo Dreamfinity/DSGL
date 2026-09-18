@@ -59,6 +59,8 @@ What to do:
 - keep hook call structure deterministic per component
 - for repeated sibling custom components, keep item/component identity stable (keys where available)
 - for unkeyed repeated siblings, expect ordinal fallback and position-based state rebinding on reorder
+- to fix that, wrap the call in `key(id) { ... }` or pass a props object with a `key`; the Components tab shows
+  `name[#0]` for positional instances and `name[yourKey]` once identity is explicit
 - keep keys stable and unique per rendered instance
 - avoid conditional branches that reuse one delegated hook name for incompatible types
 
