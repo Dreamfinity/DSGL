@@ -152,7 +152,6 @@ object DomReconciler {
 
     private fun isReplaceOnlyType(node: DOMNode): Boolean =
         node is CheckboxGroupNode ||
-            node is NumberInputNode ||
             node is DateInputNode ||
             node is RangeInputNode
 

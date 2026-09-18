@@ -544,7 +544,12 @@ open class SingleLineInputNode(
         textColor = value
     }
 
-    internal fun syncEditablePropsFrom(template: SingleLineInputNode) {
+    /**
+     * Copies the template's editable props onto this reused node. Subclasses override to add their own state, and
+     * must leave the node in the state a freshly built template node would have been in - that is what the
+     * reconciler's replace path produced before these types became reusable.
+     */
+    internal open fun syncEditablePropsFrom(template: SingleLineInputNode) {
         placeholder = template.placeholder
         allowedChars = template.allowedChars
         minLength = template.minLength
