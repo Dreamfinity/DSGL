@@ -22,9 +22,10 @@ private val boxColors =
     )
 
 /**
- * GHOST-preview drop buckets. Not a `@UiComponent` for the same reason as the lane: [dropBox] calls `useDroppable`
- * and `useDraggable`.
+ * GHOST-preview drop buckets. Boxes are keyed by box id and the cards inside them by item id: both lists change
+ * membership while a drag is in flight, and an unkeyed `@UiComponent` sibling is identified by its ordinal.
  */
+@UiComponent
 internal fun UiScope.renderGhostModeBoxes(store: DndStore) {
     div({
         key = "dnd.ghost.panel"
@@ -45,21 +46,24 @@ internal fun UiScope.renderGhostModeBoxes(store: DndStore) {
         text("Buckets: drop card to move it into a box")
         text("Ghost toggle applies to drag previews in this panel.", { style = { color = DEMO_MUTED } })
         demoBoxes.forEach { (boxKey, title, boxId) ->
-            dropBox(
-                store = store,
-                boxKey = boxKey,
-                title = title,
-                boxId = boxId,
-                color = boxColors.getValue(boxId),
-                cards =
-                    store.state.boxes[boxId]
-                        .orEmpty(),
-            )
+            key(boxId) {
+                dropBox(
+                    store = store,
+                    boxKey = boxKey,
+                    title = title,
+                    boxId = boxId,
+                    color = boxColors.getValue(boxId),
+                    cards =
+                        store.state.boxes[boxId]
+                            .orEmpty(),
+                )
+            }
         }
         button("Reset DnD", { onMouseClick = { store.resetDndItems("button") } })
     }
 }
 
+@UiComponent
 private fun UiScope.dropBox(
     store: DndStore,
     boxKey: Any,
@@ -110,6 +114,7 @@ private fun UiScope.dropBox(
     }
 }
 
+@UiComponent
 private fun UiScope.dropBoxCards(
     store: DndStore,
     boxKey: Any,
@@ -137,12 +142,14 @@ private fun UiScope.dropBoxCards(
                     onDrag = { event -> store.handleDndDrag(event) },
                     onDragEnd = { event -> store.handleDndEnd(event) },
                 )
-            cardWithItem(
-                item = item,
-                cardKey = "dnd.box.$boxId.card.${item.id}",
-                draggable = draggable,
-                highlighted = false,
-            )
+            key(item.id) {
+                cardWithItem(
+                    item = item,
+                    cardKey = "dnd.box.$boxId.card.${item.id}",
+                    draggable = draggable,
+                    highlighted = false,
+                )
+            }
         }
         if (cards.size > BOX_VISIBLE_CARDS) {
             text("+${cards.size - BOX_VISIBLE_CARDS}", { style = { this.color = DEMO_MUTED } })
@@ -150,6 +157,7 @@ private fun UiScope.dropBoxCards(
     }
 }
 
+@UiComponent
 internal fun UiScope.cardWithItem(
     item: DndDemoItem,
     cardKey: Any,

@@ -12,9 +12,13 @@ import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.JustifyContent
 
 /**
- * One file-manager tile. Not a `@UiComponent`: it calls `useDraggable` (and `useDroppable` for directories), and
- * annotating a hook-bearing helper would push a fresh component frame and reset the drag bindings on every render.
+ * One file-manager tile. Keyed by the entry id at the call site so its state follows the file rather than the grid
+ * slot when the list is sorted, renamed, or an entry is deleted from the middle.
+ *
+ * The descriptor factories below stay unannotated on purpose: they return a `Draggable`/`Droppable` and render no
+ * DOM, and `useDraggable`/`useDroppable` already open their own frames keyed by `nodeKey`.
  */
+@UiComponent
 internal fun UiScope.contextMenuEntryTile(store: ContextMenuStore, file: ContextMenuDemoFile) {
     val tileKey = "context.fs.tile.${file.id}"
     val iconURL = iconFor(file)

@@ -12,10 +12,8 @@ import org.dreamfinity.dsgl.mcForge1710.demo.support.DEMO_MUTED
 private const val LIST_KEY = "section.contextMenu.list"
 private const val LIST_COLUMNS = 4
 
-/**
- * Explorer window: path bar above, tile grid below. Not a `@UiComponent` - everything it nests calls `useDroppable`
- * or `useDraggable`, and a fresh component frame here would restart those bindings each render.
- */
+/** Explorer window: path bar above, tile grid below. Both lists key their children by entry id. */
+@UiComponent
 internal fun UiScope.contextMenuWorkspace(store: ContextMenuStore) {
     div({
         key = "section.contextMenu.window"
@@ -38,6 +36,7 @@ internal fun UiScope.contextMenuWorkspace(store: ContextMenuStore) {
     }
 }
 
+@UiComponent
 private fun UiScope.contextMenuPathBar(store: ContextMenuStore) {
     div({
         key = "section.contextMenu.pathbar"
@@ -67,11 +66,12 @@ private fun UiScope.contextMenuPathBar(store: ContextMenuStore) {
             if (index > 0) {
                 text("/", { style = { color = DEMO_MUTED } })
             }
-            contextMenuBreadcrumb(store, breadcrumb)
+            key(breadcrumb.id) { contextMenuBreadcrumb(store, breadcrumb) }
         }
     }
 }
 
+@UiComponent
 private fun UiScope.contextMenuBreadcrumb(store: ContextMenuStore, breadcrumb: ContextMenuBreadcrumb) {
     val breadcrumbKey = "section.contextMenu.path.${breadcrumb.id}"
     val breadcrumbDrop = breadcrumbDroppable(store, breadcrumb, breadcrumbKey)
@@ -142,6 +142,7 @@ private fun UiScope.breadcrumbDroppable(
         },
     )
 
+@UiComponent
 private fun UiScope.contextMenuEntryList(store: ContextMenuStore) {
     val entries = store.visibleFiles()
     val listDroppable = entryListDroppable(store)
@@ -178,7 +179,7 @@ private fun UiScope.contextMenuEntryList(store: ContextMenuStore) {
                 }
             } else {
                 entries.forEach { file ->
-                    contextMenuEntryTile(store, file)
+                    key(file.id) { contextMenuEntryTile(store, file) }
                 }
             }
         }

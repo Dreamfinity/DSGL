@@ -9,9 +9,13 @@ import org.dreamfinity.dsgl.core.style.JustifyItems
 import org.dreamfinity.dsgl.mcForge1710.demo.support.DEMO_MUTED
 
 /**
- * ORIGINAL-preview reorder lane. Not a `@UiComponent`: it calls `useDroppable` and `useSortable`, and annotating a
- * hook-bearing helper would push a fresh component frame and reset the drag bindings on every render.
+ * ORIGINAL-preview reorder lane: the dragged card detaches and its slot keeps a placeholder.
+ *
+ * The cards are keyed by item id at the call site. That is the part that matters - an unkeyed `@UiComponent`
+ * sibling is identified by its ordinal, so in a list that reorders its hook state would follow the slot rather than
+ * the item. Calling hooks is not itself a reason to leave a component unannotated.
  */
+@UiComponent
 internal fun UiScope.originalModeReorder(store: DndStore, sourceKey: Any?) {
     div({
         key = "dnd.original.panel"
@@ -35,6 +39,7 @@ internal fun UiScope.originalModeReorder(store: DndStore, sourceKey: Any?) {
     }
 }
 
+@UiComponent
 private fun UiScope.laneColumnWrapper(store: DndStore, sourceKey: Any?) {
     val laneDroppable =
         useDroppable(
@@ -73,7 +78,7 @@ private fun UiScope.laneColumnWrapper(store: DndStore, sourceKey: Any?) {
                 text("No items available - drop here", { style = { color = DEMO_MUTED } })
             }
             state.items.forEach { item ->
-                laneCard(store, item, sourceKey)
+                key(item.id) { laneCard(store, item, sourceKey) }
             }
             if (store.shouldShowLaneAppendGap(sourceKey)) {
                 laneAppendGap()
@@ -82,6 +87,7 @@ private fun UiScope.laneColumnWrapper(store: DndStore, sourceKey: Any?) {
     }
 }
 
+@UiComponent
 private fun UiScope.laneCard(store: DndStore, item: DndDemoItem, sourceKey: Any?) {
     val draggedId = extractCardIdFromDragKey(sourceKey)
     val indicator = store.laneIndicatorForCard(item.id, sourceKey)
