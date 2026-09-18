@@ -58,6 +58,19 @@ class DateInputNode(
 
     override fun currentParsedValue(): Any? = parseInstant(text)
 
+    /**
+     * `super` runs first so the caret guard owns `text`; the subclass state is then copied verbatim.
+     *
+     * No re-formatting is needed here even though `text` is derived from `value` only in `init`: the template node
+     * ran that same `init`, so its `text` is already the formatted template value and `super` has just copied it.
+     */
+    override fun syncEditablePropsFrom(template: SingleLineInputNode) {
+        super.syncEditablePropsFrom(template)
+        if (template !is DateInputNode) return
+        value = template.value
+        zoneId = template.zoneId
+    }
+
     private fun formatInstant(instant: Instant): String {
         val dateTime = LocalDateTime.ofInstant(instant, this.zoneId)
         return formatter.format(dateTime)

@@ -150,10 +150,13 @@ object DomReconciler {
         return !isReplaceOnlyType(current)
     }
 
-    private fun isReplaceOnlyType(node: DOMNode): Boolean =
-        node is CheckboxGroupNode ||
-            node is DateInputNode ||
-            node is RangeInputNode
+    /**
+     * The node types still excluded from reuse. Both carry user-edited state - `RangeInputNode.value` and
+     * `CheckboxGroupNode`'s selection - with no controlled/uncontrolled distinction, so a sync cannot decide whether
+     * the template or the user should win. Resolving that is its own task; see the epic's
+     * `11-range-checkbox-controlled-semantics`.
+     */
+    private fun isReplaceOnlyType(node: DOMNode): Boolean = node is CheckboxGroupNode || node is RangeInputNode
 
     private fun syncNode(current: DOMNode, template: DOMNode) {
         current.syncBaseFrom(template)
