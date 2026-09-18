@@ -1,5 +1,6 @@
 package org.dreamfinity.dsgl.core.dsl
 
+import org.dreamfinity.dsgl.core.dnd.useDroppable
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
 import org.dreamfinity.dsgl.core.hooks.ComponentHookRuntime
 import org.dreamfinity.dsgl.core.hooks.ComponentSnapshot
@@ -33,6 +34,21 @@ internal fun UiScope.keyedSample(label: String) {
 @UiComponent
 internal fun UiScope.statefulSample(id: String, bumps: MutableSet<String>, observed: MutableMap<String, Int>) {
     var count by useState(0)
+    if (bumps.remove(id)) {
+        count += 1
+    }
+    observed[id] = count
+}
+
+/**
+ * A component that both owns state and calls a drag-and-drop hook, which opens its own explicit `nodeKey`-keyed
+ * frame. This is the shape the demo's lane cards and file tiles use, and the shape a since-corrected comment
+ * claimed could not be annotated because a fresh component frame would "reset the drag bindings on every render".
+ */
+@UiComponent
+internal fun UiScope.droppableSample(id: String, bumps: MutableSet<String>, observed: MutableMap<String, Int>) {
+    var count by useState(0)
+    useDroppable(id = id, nodeKey = "droppable.$id")
     if (bumps.remove(id)) {
         count += 1
     }
@@ -212,6 +228,43 @@ class UiComponentPluginTest {
             listOf("b", "a").forEach { id -> statefulSample(id, bumps, observed) }
         }
         assertEquals(mapOf("b" to 0, "a" to 1), observed, "Without keys, state stays with the position")
+    }
+
+    @Test
+    fun `an annotated component that calls a dnd hook keeps its state across renders`() {
+        val runtime = ComponentHookRuntime()
+        val owner = hookOwnerFor(runtime)
+        val observed = linkedMapOf<String, Int>()
+        val bumps = mutableSetOf("a")
+
+        renderComponents(runtime, owner) { key("a") { droppableSample("a", bumps, observed) } }
+        assertEquals(mapOf("a" to 1), observed)
+
+        // `bumps` is consumed on first use, so a second 1 here can only come from state that survived the render.
+        renderComponents(runtime, owner) { key("a") { droppableSample("a", bumps, observed) } }
+        assertEquals(mapOf("a" to 1), observed, "A re-pushed component frame must not reset hook state")
+
+        val paths = componentPaths(runtime)
+        assertTrue(paths.any { it.endsWith("droppableSample[key=a]") }, "Expected the keyed component; got $paths")
+        assertTrue(paths.any { it.contains("useDroppable") }, "Expected the hook's own frame; got $paths")
+    }
+
+    @Test
+    fun `a keyed dnd component keeps its state when siblings reorder`() {
+        val runtime = ComponentHookRuntime()
+        val owner = hookOwnerFor(runtime)
+        val observed = linkedMapOf<String, Int>()
+        val bumps = mutableSetOf("b")
+
+        renderComponents(runtime, owner) {
+            listOf("a", "b").forEach { id -> key(id) { droppableSample(id, bumps, observed) } }
+        }
+        assertEquals(mapOf("a" to 0, "b" to 1), observed)
+
+        renderComponents(runtime, owner) {
+            listOf("b", "a").forEach { id -> key(id) { droppableSample(id, bumps, observed) } }
+        }
+        assertEquals(mapOf("a" to 0, "b" to 1), observed, "State must follow the key, not the position")
     }
 
     @Test
