@@ -16,6 +16,7 @@ Core concepts:
 
 - [State and reactivity](state-reactivity.md)
 - [Custom components](custom-components.md)
+- [Devtools inspector and components](devtools-inspector.md)
 - [Architecture overview](architecture.md)
 - [Project structure](project-structure.md)
 - [Hot-reload agent setup](hot-reload-agent.md)

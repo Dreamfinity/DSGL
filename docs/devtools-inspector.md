@@ -1,0 +1,151 @@
+# Devtools inspector and components
+
+DSGL ships an in-game inspector: a DOM tree, a component tree, and a render profiler, rendered by DSGL itself in the
+System portal so it never inherits your application's styling.
+
+## Opening it
+
+- **F12** toggles the inspector on any DSGL screen. Hold **Left Shift** to suppress it, so `Shift+F12` stays free.
+- In the demo mod, **J** opens the showcase window, which is the easiest place to explore the inspector.
+
+The panel is draggable and resizable, and can be minimised. A **pick** button next to the tabs lets you click a node
+on screen to select it.
+
+## The three tabs
+
+| Tab | Shows |
+| --- | --- |
+| **Elements** | The retained DOM tree - one row per `DOMNode`, in child order. Selecting a row shows its box model and resolved styles, and highlights it on screen. |
+| **Components** | The component tree: which `@UiComponent` functions are currently rendering, their identity, and the hooks each one owns. |
+| **Profiler** | The same components as a flat list, sorted by render count so the hottest are first. Not a tree - there is no indentation or expansion here. |
+
+Elements and Components are two different trees over the same UI, and they do not map one-to-one. A component may
+emit several DOM nodes, one, or none at all.
+
+## Reading the Components tree
+
+A row is one **component instance**. Its label is the function name, followed by how that instance is distinguished
+from its same-named siblings:
+
+```text
+- root
+  - contextMenuSection
+      contextMenuStatus
+    - contextMenuEntryList
+        useDroppable[section.contextMenu.list]
+      - contextMenuEntryTile[fs.docs]
+          useDraggable[context.fs.tile.fs.docs]
+      + contextMenuEntryTile[fs.readme]
+```
+
+- `name[someKey]` - the instance has an explicit key, so its identity survives reordering.
+- `name[#0]`, `name[#1]` - no key, so identity is the ordinal position among same-named siblings.
+- `inferred_<Window>_<method>` - not a declared component. DSGL synthesised a frame for an unannotated helper that
+  calls hooks, by walking the call stack. Annotating the helper replaces this with its real name.
+
+Framework rows appear too: each drag-and-drop hook opens its own component frame keyed by the node key you passed it,
+which is why `useDraggable[...]` and `useDroppable[...]` show up as children of the component that called them.
+
+Selecting a component highlights the DOM node it owns and can reveal it in the Elements tab.
+
+### Row order
+
+Siblings are listed in the order they were entered during the **current** render, so the tree tracks the live UI:
+rows reorder when your list reorders, appear when a component mounts, and disappear when it stops rendering.
+
+Two cases where the order cannot mirror the screen exactly, by construction:
+
+- a component that emits no DOM at all - the drag-and-drop hook frames above - has no position on screen, and is
+  listed next to the component that entered it;
+- a component rendered into a portal (a modal's contents, for example) owns no node under the inspected root.
+
+## Declaring a component
+
+Annotate a `UiScope` extension function:
+
+```kotlin
+@UiComponent
+fun UiScope.counterCard(title: String) {
+    var count by useState(0)
+    div({ key = "card.$title" }) {
+        text("$title: $count")
+        button("+1", { onMouseClick = { count += 1 } })
+    }
+}
+```
+
+The component's name in the tree is the function's own name. The compiler plugin rewrites the body to
+
+```kotlin
+enterComponent("counterCard", propsKey)
+try { /* original body */ } finally { leaveComponent() }
+```
+
+so the frame is always closed, including when the body returns early or throws.
+
+### What can be annotated
+
+- Any extension function on `UiScope`, including `private` and local functions.
+- Block bodies and expression bodies, with any return type - the value is passed through unchanged.
+- Functions that call hooks, and functions that call none. **Calling hooks is not a reason to leave a component
+  unannotated:** hook state is keyed by component identity, and identity is stable across renders, so a component
+  keeps its state as long as it keeps its place in the tree.
+
+### What the compiler rejects
+
+Each of these is a compile error prefixed with `[dsgl]`, not a silent skip:
+
+- no `UiScope` receiver, or a different receiver type;
+- no body - `abstract`, `expect` and `external` functions;
+- anonymous functions, which have no name to use;
+- `tailrec` functions, because the component frame would defeat the tail-call optimisation;
+- `suspend` functions, because a component frame cannot outlive the synchronous render that opened it.
+
+There is one more, reported once per module: if `@UiComponent` is used but the DSGL runtime bridge cannot be
+resolved, the build fails rather than quietly producing an untransformed binary.
+
+## Sibling identity
+
+When the same component renders several times under one parent, DSGL needs to know which instance is which, or hook
+state follows the slot instead of the item. Identity comes from one of three sources, in this order:
+
+1. the `key` of a [`ComponentProps`](custom-components.md) object the function receives;
+2. a call-site `key(id) { ... }` block;
+3. otherwise, the ordinal position - what the tree shows as `[#0]`, `[#1]`.
+
+Lists that reorder, or that can lose an entry from the middle, want a stable key derived from a domain id rather than
+the loop index. The Components tab is the fastest way to check you got it right: expand the parent and look for
+`[#n]` labels where you expected names.
+
+## Enabling the plugin in your own module
+
+The transform is a Kotlin K2 compiler plugin, applied per module:
+
+```kotlin
+dependencies {
+    "kotlinCompilerPluginClasspath"(project(":dsgl-compiler-plugin"))
+}
+```
+
+It is not published to a repository yet, so this works inside the DSGL build only.
+
+## Limitations
+
+- Experimental, and K2 only.
+- The plugin and `:core` must come from the same build - the transform calls into a runtime bridge in `:core`.
+- `tailrec` and `suspend` components are unsupported by design (see above).
+- Components with no key fall back to positional identity; that is a real behaviour, not a bug to report.
+- The inspector renders in the System portal and is deliberately isolated from application styling, so your
+  stylesheets do not affect it and it does not affect them.
+- IntelliJ does not know about the transform; the generated `enterComponent`/`leaveComponent` calls are invisible in
+  the editor and appear only in compiled output.
+
+## Practical checklist
+
+- Annotate the components you want to recognise by name in the tree; the cost is one frame per call.
+- Give a stable key to anything rendered in a list.
+- Treat `inferred_*` rows as a hint that a hook-using helper is worth annotating.
+- Use the Profiler tab to find components re-rendering more than you expected, then the Components tab to see why.
+- Remember the two trees differ: a missing Elements row does not mean a missing component, and vice versa.
+
+Next: [Hot-reload agent setup](hot-reload-agent.md).
