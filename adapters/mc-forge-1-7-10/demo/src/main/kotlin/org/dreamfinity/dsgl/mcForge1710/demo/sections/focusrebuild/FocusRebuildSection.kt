@@ -51,7 +51,7 @@ fun UiScope.focusRebuildSection(
         )
         focusStableInput(
             value = focusStableValue,
-            onValueChange = { next -> focusStableValue = next },
+            onMutateValue = { mutate -> focusStableValue = mutate(focusStableValue) },
             onEnter = {
                 focusStableEnterRebuilds += 1
                 requestLocalManualInvalidate("stable input Enter")
@@ -61,7 +61,7 @@ fun UiScope.focusRebuildSection(
         focusUnstableInput(
             value = focusUnstableValue,
             focusKeyVersion = focusKeyVersion,
-            onValueChange = { next -> focusUnstableValue = next },
+            onMutateValue = { mutate -> focusUnstableValue = mutate(focusUnstableValue) },
             onLogHook = onLogHook,
         )
         focusRebuildActions(
@@ -111,10 +111,16 @@ private fun UiScope.focusRebuildStatus(
     )
 }
 
+/**
+ * [onMutateValue] takes a transform rather than a finished string on purpose. [value] is a render-time snapshot,
+ * but Minecraft drains its whole keyboard queue between two frames, so several key-downs can be dispatched against
+ * one snapshot. Applying the mutation in the caller's scope keeps it reading the live `useState` cell, which is what
+ * stops the second keystroke of a fast burst from overwriting the first.
+ */
 @UiComponent
 private fun UiScope.focusStableInput(
     value: String,
-    onValueChange: (String) -> Unit,
+    onMutateValue: ((String) -> String) -> Unit,
     onEnter: () -> Unit,
     onLogHook: (String, Event, String?) -> Unit,
 ) {
@@ -131,7 +137,7 @@ private fun UiScope.focusStableInput(
                     onEnter()
                     onLogHook("focus.stable.onKeyDown", event, "manual rebuild")
                 } else {
-                    onValueChange(applyTextMutation(value, event, maxLength = 28))
+                    onMutateValue { current -> applyTextMutation(current, event, maxLength = 28) }
                     onLogHook("focus.stable.onKeyDown", event, null)
                 }
             }
@@ -145,12 +151,14 @@ private fun UiScope.focusStableInput(
 /**
  * The `key` here deliberately embeds [focusKeyVersion] so bumping it remounts the input and drops focus - that
  * instability is the behaviour this demo exists to show. Do not stabilise it.
+ *
+ * [onMutateValue] takes a transform for the same reason as [focusStableInput].
  */
 @UiComponent
 private fun UiScope.focusUnstableInput(
     value: String,
     focusKeyVersion: Int,
-    onValueChange: (String) -> Unit,
+    onMutateValue: ((String) -> String) -> Unit,
     onLogHook: (String, Event, String?) -> Unit,
 ) {
     input(
@@ -162,7 +170,7 @@ private fun UiScope.focusUnstableInput(
             key = "focus.unstable.input.$focusKeyVersion"
             style = { width = 100.percent }
             onKeyDown = { event ->
-                onValueChange(applyTextMutation(value, event, maxLength = 28))
+                onMutateValue { current -> applyTextMutation(current, event, maxLength = 28) }
                 onLogHook("focus.unstable.onKeyDown", event, null)
             }
         },
