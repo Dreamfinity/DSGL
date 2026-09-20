@@ -80,6 +80,16 @@ private fun UiScope.styleRow(entry: StyleRowEntry, onOpenColorPicker: (StyleProp
                     textWrap = TextWrap.NoWrap
                 }
             })
+            entry.resolvedFrom?.let { sentinel ->
+                text(sentinel, {
+                    key = "style-resolved-from:${entry.key}"
+                    style = {
+                        color = STYLE_HINT_COLOR
+                        fontSize = STYLE_TAG_FONT.px
+                        textWrap = TextWrap.NoWrap
+                    }
+                })
+            }
             if (InspectorEditorRegistry.isColorProperty(entry.property)) {
                 colorSwatch(entry, onOpenColorPicker)
             }
@@ -120,11 +130,13 @@ internal fun inspectorStyleRows(inspection: StyleInspection): List<StyleRowEntry
         if (kind == StyleSourceKind.Default) {
             null
         } else {
+            val display = InspectorComputedStyleSupport.displayFromComputed(inspection.computed, property)
             StyleRowEntry(
                 key = property.key,
-                value = InspectorComputedStyleSupport.literalFromComputed(inspection.computed, property),
+                value = display.text,
                 kind = kind,
                 property = property,
+                resolvedFrom = display.resolvedFrom,
             )
         }
     }

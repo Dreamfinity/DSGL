@@ -8,4 +8,9 @@ internal class StyleRowEntry(
     val value: String,
     val kind: StyleSourceKind,
     val property: StyleProperty,
+    /**
+     * The sentinel [value] was resolved from, when the row shows a resolved value rather than the literal itself.
+     * Null for the ordinary case where [value] is the literal.
+     */
+    val resolvedFrom: String? = null,
 )

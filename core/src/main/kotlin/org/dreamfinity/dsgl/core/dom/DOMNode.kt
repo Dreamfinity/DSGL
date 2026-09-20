@@ -146,6 +146,13 @@ abstract class DOMNode(
     companion object {
         const val NORMAL_LINE_HEIGHT_MULTIPLIER: Float = 1.2f
 
+        /**
+         * The size text renders at when nothing in the cascade set `font-size`.
+         *
+         * The inspector shows this as the resolved value behind a `font-size: auto` row, so the two must not drift.
+         */
+        internal const val DEFAULT_FONT_SIZE_PX: Int = 16
+
         private val includeChildrenInRenderPass: ThreadLocal<Boolean> =
             ThreadLocal.withInitial { true }
         private val inheritedChildRenderClipStack: ThreadLocal<MutableList<Rect?>> =
@@ -1926,7 +1933,7 @@ abstract class DOMNode(
     protected fun resolveFontSize(ctx: UiMeasureContext): Int = ctx.fontHeight(fontId, fontSize).coerceAtLeast(1)
 
     protected fun resolveComputedFontSizePx(): Int =
-        (appliedComputedStyleSnapshot()?.fontSize ?: fontSize ?: 16).coerceAtLeast(1)
+        (appliedComputedStyleSnapshot()?.fontSize ?: fontSize ?: DEFAULT_FONT_SIZE_PX).coerceAtLeast(1)
 
     protected fun resolveEffectiveLineHeight(ctx: UiMeasureContext): Int = resolveTextMetrics(ctx).lineHeightPx
 

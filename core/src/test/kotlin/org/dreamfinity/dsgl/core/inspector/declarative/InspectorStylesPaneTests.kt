@@ -1,12 +1,15 @@
 package org.dreamfinity.dsgl.core.inspector.declarative
 
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
+import org.dreamfinity.dsgl.core.inspector.InspectorComputedStyleSupport
 import org.dreamfinity.dsgl.core.style.StyleEngine
 import org.dreamfinity.dsgl.core.style.StyleProperty
 import org.dreamfinity.dsgl.core.style.StyleSourceKind
+import org.dreamfinity.dsgl.core.style.validateLiteralForProperty
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class InspectorStylesPaneTests {
@@ -33,5 +36,54 @@ class InspectorStylesPaneTests {
 
         assertTrue(rows.none { it.kind == StyleSourceKind.Default })
         assertTrue(rows.none { it.key == StyleProperty.GRID_COLUMN_SPAN.key })
+    }
+
+    @Test
+    fun `a font-size auto row shows the resolved size and marks what it came from`() {
+        val node = ContainerNode(stackLayout = false, key = "unset-font-node")
+        StyleEngine.setInspectorOverrideLiteral(node, StyleProperty.FONT_SIZE, "auto").getOrThrow()
+        try {
+            val rows = inspectorStyleRows(StyleEngine.inspect(node))
+            val fontSize = rows.firstOrNull { it.key == StyleProperty.FONT_SIZE.key }
+
+            assertNotNull(fontSize)
+            assertEquals("16px", fontSize.value, "an unset font-size still renders at a definite size")
+            assertEquals("auto", fontSize.resolvedFrom, "and the row must say that nothing declared it")
+        } finally {
+            StyleEngine.clearAllInspectorOverrides()
+        }
+    }
+
+    @Test
+    fun `a width auto row keeps the keyword because layout decides the value`() {
+        val node = ContainerNode(stackLayout = false, key = "auto-width-node")
+        StyleEngine.setInspectorOverrideLiteral(node, StyleProperty.WIDTH, "auto").getOrThrow()
+        try {
+            val rows = inspectorStyleRows(StyleEngine.inspect(node))
+            val width = rows.firstOrNull { it.key == StyleProperty.WIDTH.key }
+
+            assertNotNull(width)
+            assertEquals("auto", width.value)
+            assertNull(width.resolvedFrom, "this layer cannot see the used width, so it must not invent one")
+        } finally {
+            StyleEngine.clearAllInspectorOverrides()
+        }
+    }
+
+    @Test
+    fun `the edit literal stays round-trippable even where the row displays a resolved value`() {
+        // The display text ("16px") and the edit literal ("auto") are deliberately different. Only the latter has to
+        // survive validation - if these two were ever collapsed back into one string, this fails.
+        val node = ContainerNode(stackLayout = false, key = "round-trip-node")
+        StyleEngine.setInspectorOverrideLiteral(node, StyleProperty.FONT_SIZE, "auto").getOrThrow()
+        try {
+            val computed = StyleEngine.inspect(node).computed
+            val editLiteral = InspectorComputedStyleSupport.literalFromComputed(computed, StyleProperty.FONT_SIZE)
+
+            assertEquals("auto", editLiteral)
+            validateLiteralForProperty(StyleProperty.FONT_SIZE, editLiteral)
+        } finally {
+            StyleEngine.clearAllInspectorOverrides()
+        }
     }
 }

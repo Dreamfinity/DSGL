@@ -1,8 +1,19 @@
 package org.dreamfinity.dsgl.core.inspector
 
+import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.style.*
 
+/**
+ * A property value as the inspector should display it, plus the sentinel it was resolved from, if any.
+ */
+internal data class StyleDisplayValue(
+    val text: String,
+    val resolvedFrom: String? = null,
+)
+
 internal object InspectorComputedStyleSupport {
+    const val AUTO_LITERAL: String = "auto"
+
     fun literalFromComputed(style: ComputedStyle, property: StyleProperty): String =
         when (property) {
             StyleProperty.MARGIN -> spacingLiteral(style.margin)
@@ -17,7 +28,7 @@ internal object InspectorComputedStyleSupport {
             StyleProperty.FONT_SIZE ->
                 style.fontSizeValue?.toCssLiteral() ?: (
                     style.fontSize?.let(::pxLiteral)
-                        ?: "auto"
+                        ?: AUTO_LITERAL
                 )
             StyleProperty.LINE_HEIGHT ->
                 when (val lineHeightValue = style.lineHeight) {
@@ -123,6 +134,25 @@ internal object InspectorComputedStyleSupport {
             StyleProperty.TRANSFORM_ORIGIN -> "${style.transformOrigin.originX} ${style.transformOrigin.originY}"
             StyleProperty.OPACITY -> formatFloatLiteral(style.opacity)
         }
+
+    /**
+     * What a row should SHOW, which is not always the literal it should EDIT.
+     *
+     * `font-size: auto` means nothing in the cascade set it, but the text still renders at a definite size - so the
+     * row shows that size and tags where it came from, rather than showing a keyword the reader cannot act on.
+     * [literalFromComputed] stays the edit literal: it round-trips through `validateLiteralForProperty`, and this
+     * does not.
+     *
+     * Width and height are deliberately left as `auto`. Their resolved value is decided by layout and lives on the
+     * node as layout output, which this layer cannot see.
+     */
+    fun displayFromComputed(style: ComputedStyle, property: StyleProperty): StyleDisplayValue {
+        val literal = literalFromComputed(style, property)
+        if (property == StyleProperty.FONT_SIZE && literal == AUTO_LITERAL) {
+            return StyleDisplayValue(text = pxLiteral(DOMNode.DEFAULT_FONT_SIZE_PX), resolvedFrom = AUTO_LITERAL)
+        }
+        return StyleDisplayValue(text = literal)
+    }
 
     fun pxLiteral(value: Int): String = "${value}px"
 
