@@ -1115,7 +1115,14 @@ object StyleEngine {
             StyleProperty.FONT_SIZE -> {
                 val fontSizeValue = parseOptionalNonNegativeLengthLiteral(literal)
                 if (fontSizeValue == null) {
-                    current.copy(fontSize = null, fontSizeValue = null)
+                    // `auto` here is CSS `unset`, and font-size is an inherited property, so unset means inherit -
+                    // the same thing `inheritProperty` does for FONT_SIZE when no declaration wins. Taking the
+                    // `apply` branch skips that arm, so it has to be done explicitly or the whole subtree drops to
+                    // the default. With no parent it lands on null, which renders at DOMNode.DEFAULT_FONT_SIZE_PX.
+                    current.copy(
+                        fontSize = parentComputed?.fontSize,
+                        fontSizeValue = parentComputed?.fontSizeValue,
+                    )
                 } else {
                     current.copy(
                         fontSize =

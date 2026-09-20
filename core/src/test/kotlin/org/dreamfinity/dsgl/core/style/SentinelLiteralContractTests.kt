@@ -1,7 +1,9 @@
 package org.dreamfinity.dsgl.core.style
 
+import org.dreamfinity.dsgl.core.DsglColors
 import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.dom.applyParent
+import org.dreamfinity.dsgl.core.dom.elements.ButtonNode
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
 import org.dreamfinity.dsgl.core.inspector.InspectorComputedStyleSupport
 import org.dreamfinity.dsgl.core.portal.ApplicationPortalRootNode
@@ -92,7 +94,20 @@ class SentinelLiteralContractTests {
 
     @Test
     fun `an inspector override may set width or height to auto`() {
-        val target = styledTarget(".target { width: 50px; height: 60px; }")
+        // Both axes are seeded from the node's own fields, not from a stylesheet. Seeding from `.target { height:
+        // 60px }` looks equivalent but is not: the override wins the cascade, so a swallowed failure falls back to
+        // the DEFAULT rather than to 60px - and height's default is null, the same value success produces. An
+        // earlier version of this test did exactly that, and reverting the HEIGHT apply arm alone left the whole
+        // core suite green.
+        val created = ContainerNode(key = "root")
+        val target = ContainerNode(key = "target").applyParent(created)
+        target.width = 44
+        target.height = 55
+        root = created
+
+        StyleEngine.applyStylesRecursively(created)
+        assertEquals(CssLength(44f, CssUnit.Px), computed(target).width, "seed: width default must be visible")
+        assertEquals(CssLength(55f, CssUnit.Px), computed(target).height, "seed: height default must be visible")
 
         assertTrue(StyleEngine.setInspectorOverrideLiteral(target, StyleProperty.WIDTH, "auto").isSuccess)
         assertTrue(StyleEngine.setInspectorOverrideLiteral(target, StyleProperty.HEIGHT, "auto").isSuccess)
@@ -127,6 +142,39 @@ class SentinelLiteralContractTests {
     }
 
     @Test
+    fun `font-size auto inherits the parent size rather than dropping the subtree to the default`() {
+        // `auto` is CSS `unset`, and font-size is inherited, so unset means inherit. The cascade's `if (winner)
+        // apply else if (inherited) inherit` shape means the apply branch has to do this itself - otherwise a
+        // declaration of `auto` silently drops the node AND everything under it to the default.
+        val dir = Files.createTempDirectory("dsgl-sentinel-inherit-").toFile()
+        tempDirs += dir
+        dir.resolve("contract.dss").writeText(
+            """
+            .sized {
+              font-size: 32px;
+            }
+            .unsized {
+              font-size: auto;
+            }
+            """.trimIndent(),
+        )
+        StyleEngine.setStylesDirectory(dir)
+        StyleEngine.forceReloadStylesheets()
+
+        val created = ContainerNode(key = "root")
+        val parent = ContainerNode(key = "parent").applyParent(created)
+        val child = ContainerNode(key = "child").applyParent(parent)
+        parent.setClassNames("sized")
+        child.setClassNames("unsized")
+        root = created
+
+        StyleEngine.applyStylesRecursively(created)
+
+        assertEquals(32, computed(parent).fontSize, "seed: the parent must actually carry 32px")
+        assertEquals(32, computed(child).fontSize, "an explicit auto must inherit, not reset to the default")
+    }
+
+    @Test
     fun `background-color none clears the colour instead of falling back to the node default`() {
         val created = ContainerNode(key = "root")
         val target = ContainerNode(backgroundColor = SEEDED_BACKGROUND, key = "target").applyParent(created)
@@ -139,6 +187,27 @@ class SentinelLiteralContractTests {
         reapply()
 
         assertNull(computed(target).backgroundColor)
+    }
+
+    @Test
+    fun `background-color none stops the paint only where the background is optional`() {
+        // A documented limitation, pinned so it cannot regress unnoticed and so the follow-up task has a target.
+        // ContainerNode backs its background with `Int?` and paints it only when set; ButtonNode backs its own with
+        // a required `Int` and emits DrawRect unconditionally, so the computed unset has nowhere to land.
+        val created = ContainerNode(key = "root")
+        val button = ButtonNode(text = "press", key = "button").applyParent(created)
+        root = created
+
+        StyleEngine.applyStylesRecursively(created)
+        assertTrue(StyleEngine.setInspectorOverrideLiteral(button, StyleProperty.BACKGROUND_COLOR, "none").isSuccess)
+        reapply()
+
+        assertNull(computed(button).backgroundColor, "the computed style does record the unset")
+        assertEquals(
+            DsglColors.BUTTON,
+            button.backgroundColor,
+            "but the widget keeps its own required colour and goes on painting it - see docs/styling.md",
+        )
     }
 
     @Test

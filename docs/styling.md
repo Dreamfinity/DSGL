@@ -160,7 +160,7 @@ style = {
 
 | Property           | Accepted values                | Notes                                             |
 |--------------------|--------------------------------|---------------------------------------------------|
-| `background-color` | hex color or `none`            | `none` means unset (no background painted)        |
+| `background-color` | hex color or `none`            | `none` unsets it - see the note below             |
 | `background-image` | string path or `none`          | Stretched to element bounds; `none` means unset   |
 | `border-color`     | hex color                      |                                                   |
 | `border-width`     | 1-4 CSS lengths                | Non-negative; per-side like `margin`/`padding`    |
@@ -169,6 +169,14 @@ style = {
 | `transform`        | `none` or function list        | Functions: `translate`, `scale`, `rotate`         |
 | `transform-origin` | two components (`0..1` or `%`) |                                                   |
 | `opacity`          | float (clamped to 0..1)        |                                                   |
+
+!!! note "`background-color: none` only stops the paint on some elements"
+
+    `none` sets the computed background to unset. Elements whose background is optional - `div` and text nodes -
+    then paint no background at all. The built-in widgets (`button`, `select`, `toggle`, range, checkbox, radio,
+    text input, textarea, and the colour-picker pane) each back their background with a required colour and paint
+    it unconditionally, so on those `none` computes to unset but leaves the widget's own colour on screen. Use a
+    fully transparent hex colour such as `#00000000` there instead.
 
 Example:
 
@@ -238,7 +246,7 @@ style = {
 | Property          | Accepted values                                                 | Notes                         |
 |-------------------|-----------------------------------------------------------------|-------------------------------|
 | `font-id`         | string                                                          | Inherited                     |
-| `font-size`       | CSS length or `auto`                                            | Inherited; `auto` means unset |
+| `font-size`       | CSS length or `auto`                                            | Inherited; `auto` = inherit   |
 | `line-height`     | `normal` or CSS length                                          | Inherited                     |
 | `font-weight`     | `normal`, `bold`                                                | Inherited                     |
 | `font-style`      | `normal`, `italic`                                              | Inherited                     |
