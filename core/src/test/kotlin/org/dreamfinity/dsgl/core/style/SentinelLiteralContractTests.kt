@@ -27,11 +27,18 @@ import kotlin.test.fail
  * successful sentinel produces. The two outcomes are therefore indistinguishable on a plain node, and a test written
  * the obvious way passes just as happily against the broken code.
  *
- * Each test here escapes that by making the value it asserts against non-null first, by one of three routes:
- * a non-null node default (`DOMNode.width`, `ContainerNode.backgroundColor`, `ApplicationPortalRootNode`'s font
- * size), a sibling property proving the stylesheet loaded at all, or `setInspectorOverrideLiteral`'s `Result`, which
- * fails closed when validation rejects. Seeding with a *losing* declaration does not work: the cascade applies only
- * the winner, so the loser never touches the result.
+ * Escaping it means making the value asserted against non-null first. Only two routes actually do that: a
+ * **non-null node default** (`DOMNode.width`/`height`, `ContainerNode.backgroundColor`, the portal roots' font
+ * size), or a **sibling property** proving the stylesheet loaded at all - `StylesheetManager` drops a whole `.dss`
+ * file on a parse error, so one surviving declaration distinguishes "applied" from "never loaded".
+ *
+ * `setInspectorOverrideLiteral`'s `Result` is **not** a third route, though it reads like one. It validates and
+ * stores; it never calls `applyProperty`. It therefore pins the validation half and says nothing about apply -
+ * which is exactly how the `height` apply arm once stayed green under mutation while silently broken. Assert a
+ * seeded value too, never the `Result` alone.
+ *
+ * Seeding with a *losing* declaration does not work either: the cascade applies only the winner, so the loser
+ * never touches the result.
  */
 class SentinelLiteralContractTests {
     private val tempDirs: MutableList<File> = mutableListOf()
@@ -122,8 +129,8 @@ class SentinelLiteralContractTests {
     fun `font-size auto unsets both the declared value and the resolved pixel size`() {
         // A declaration on the node itself cannot seed this: the cascade is `if (winner) apply else if (inherited)
         // inherit`, so an override suppresses inheritance and a swallowed failure lands on the node DEFAULT.
-        // ApplicationPortalRootNode is the only core node type whose defaultFontSize() is non-null, which is what
-        // makes the apply half provable rather than merely the validation half.
+        // The portal roots (ApplicationPortalRootNode, SystemPortalRootNode) are the only core node types whose
+        // defaultFontSize() is non-null, which is what makes the apply half provable rather than only validation.
         //
         // It has to BE the root: font-size is inherited, so giving it a plain parent would copy that parent's null
         // over the default and destroy the seed.

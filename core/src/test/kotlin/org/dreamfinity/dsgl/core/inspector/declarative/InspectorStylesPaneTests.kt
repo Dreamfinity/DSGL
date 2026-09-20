@@ -8,6 +8,7 @@ import org.dreamfinity.dsgl.core.style.StyleSourceKind
 import org.dreamfinity.dsgl.core.style.validateLiteralForProperty
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -85,5 +86,15 @@ class InspectorStylesPaneTests {
         } finally {
             StyleEngine.clearAllInspectorOverrides()
         }
+    }
+
+    @Test
+    fun `an unset colour row carries no swatch, so the picker cannot overwrite it`() {
+        // "none" is a legal background-color literal but not a colour. It used to draw a swatch in the fallback
+        // slate - visually identical to a declared colour - and clicking it opened the picker seeded to opaque
+        // white, so one drag wrote #FFFFFFFF over the unset.
+        assertTrue(isSwatchableColor("#FF112233"))
+        assertTrue(isSwatchableColor("#ABC"))
+        assertFalse(isSwatchableColor("none"))
     }
 }

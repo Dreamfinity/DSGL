@@ -90,7 +90,7 @@ private fun UiScope.styleRow(entry: StyleRowEntry, onOpenColorPicker: (StyleProp
                     }
                 })
             }
-            if (InspectorEditorRegistry.isColorProperty(entry.property)) {
+            if (InspectorEditorRegistry.isColorProperty(entry.property) && isSwatchableColor(entry.value)) {
                 colorSwatch(entry, onOpenColorPicker)
             }
         }
@@ -123,6 +123,15 @@ private fun UiScope.colorSwatch(entry: StyleRowEntry, onOpenColorPicker: (StyleP
 }
 
 private fun swatchColor(literal: String): Int = runCatching { parseColor(literal) }.getOrNull() ?: STYLE_SWATCH_FALLBACK
+
+/**
+ * Whether a colour row should carry a swatch at all.
+ *
+ * `background-color: none` is a legal literal that is not a colour. Without this guard its row drew a swatch in the
+ * fallback slate, which is indistinguishable from a real declared colour - and the swatch is clickable, so opening
+ * the picker on it seeded opaque white and the first drag silently wrote `#FFFFFFFF` over the unset.
+ */
+internal fun isSwatchableColor(literal: String): Boolean = runCatching { parseColor(literal) }.isSuccess
 
 internal fun inspectorStyleRows(inspection: StyleInspection): List<StyleRowEntry> =
     StyleProperty.entries.mapNotNull { property ->

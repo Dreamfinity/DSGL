@@ -147,9 +147,13 @@ abstract class DOMNode(
         const val NORMAL_LINE_HEIGHT_MULTIPLIER: Float = 1.2f
 
         /**
-         * The size text renders at when nothing in the cascade set `font-size`.
+         * The size [resolveComputedFontSizePx] falls back to when nothing in the cascade set `font-size`, and the
+         * value the inspector shows behind a `font-size: auto` row.
          *
-         * The inspector shows this as the resolved value behind a `font-size: auto` row, so the two must not drift.
+         * Not the only font-size fallback in core, and deliberately not unified with the others here:
+         * `StyleEngine.DEFAULT_ROOT_FONT_SIZE_PX` is also 16 but means the `rem` base rather than a render size, and
+         * `FontRegistry.DEFAULT_FONT_SIZE` is **9** and serves the measurement path. Reconciling the three is its
+         * own task; this constant only removes the duplicate literal on this path.
          */
         internal const val DEFAULT_FONT_SIZE_PX: Int = 16
 
