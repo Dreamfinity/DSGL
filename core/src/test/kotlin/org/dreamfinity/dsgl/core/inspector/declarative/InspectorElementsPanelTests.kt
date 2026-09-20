@@ -212,6 +212,46 @@ class InspectorElementsPanelTests {
         assertNotNull(findNode(build.root, "dsgl-inspector-splitter-h"), "the tree/details splitter stays")
     }
 
+    @Test
+    fun `the details column gives the box model, the strip and the detail pane real height`() {
+        // The box pane lost flexGrow and flexBasis when the resizable split was removed, so it now relies on natural
+        // height plus flexShrink. This pins that none of the three children collapse and that they fit the column.
+        val build = panelWithSelection()
+
+        val column = findNode(build.root, "dsgl-inspector-details") ?: error("details column missing")
+        val box = findNode(build.root, "dsgl-inspector-box-pane") ?: error("box pane missing")
+        val strip = findNode(build.root, "dsgl-inspector-subtab-bar") ?: error("sub-tab strip missing")
+        val pane = findNode(build.root, "dsgl-inspector-details-pane") ?: error("detail pane missing")
+
+        assertTrue(box.bounds.height > 0, "box pane collapsed to ${box.bounds.height}")
+        assertTrue(strip.bounds.height > 0, "sub-tab strip collapsed to ${strip.bounds.height}")
+
+        // "height > 0" is NOT enough here - the detail pane has content of its own, so it measures non-zero even
+        // when it is not absorbing the free space. The property that actually matters is that it reaches the bottom
+        // of the column, which is what flexGrow buys and what a plain content-sized pane would not do.
+        assertEquals(
+            column.bounds.y + column.bounds.height,
+            pane.bounds.y + pane.bounds.height,
+            "the detail pane must absorb the space left under the box model and the strip",
+        )
+    }
+
+    @Test
+    fun `a short panel still leaves the sub-tab strip and the detail pane reachable`() {
+        val build = buildPanel(sampleScene(), rootSize = SHORT)
+        build.rebuildIfDirty()
+        build.tree.render(ctx, SHORT, SHORT)
+        clickElement(build, "lbl:0")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, SHORT, SHORT)
+
+        val strip = findNode(build.root, "dsgl-inspector-subtab-bar") ?: error("sub-tab strip missing")
+        val pane = findNode(build.root, "dsgl-inspector-details-pane") ?: error("detail pane missing")
+
+        assertTrue(strip.bounds.height > 0, "the strip must survive a short panel, got ${strip.bounds.height}")
+        assertTrue(pane.bounds.height > 0, "the detail pane must survive a short panel, got ${pane.bounds.height}")
+    }
+
     private fun panelWithSelection(): DomainHookRenderBuild {
         val build = buildPanel(sampleScene())
         build.rebuildIfDirty()
@@ -303,6 +343,7 @@ class InspectorElementsPanelTests {
     private companion object {
         private const val VIEWPORT: Int = 400
         private const val NARROW: Int = 160
+        private const val SHORT: Int = 200
         private const val INDENT_PX: Int = 16
     }
 }
