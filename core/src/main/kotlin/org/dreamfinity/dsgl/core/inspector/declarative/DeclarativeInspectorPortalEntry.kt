@@ -126,7 +126,7 @@ internal class DeclarativeInspectorPortalEntry(
             scrollSelectedIntoView(inspectorBuild.root, viewState.selectedPath)
         }
         if (layout.dragging) {
-            applySplitterDrag(inspectorBuild.root, layout, frame.cursorX, frame.cursorY)
+            applySplitterDrag(inspectorBuild.root, layout, frame.cursorX)
         }
         updateInspectedScene(scene, inspectorBuild, frame)
         scene.hookRuntime?.setProfilingEnabled(true)
@@ -335,30 +335,15 @@ private fun hitTestSplitter(root: DOMNode, x: Int, y: Int): InspectorSplitter? {
     if (findNodeByKey(root, "dsgl-inspector-splitter-h")?.bounds?.contains(x, y) == true) {
         return InspectorSplitter.Tree
     }
-    if (findNodeByKey(root, "dsgl-inspector-splitter-v")?.bounds?.contains(x, y) == true) {
-        return InspectorSplitter.Details
-    }
     return null
 }
 
-private fun applySplitterDrag(
-    root: DOMNode,
-    layout: InspectorLayoutState,
-    x: Int,
-    y: Int,
-) {
+private fun applySplitterDrag(root: DOMNode, layout: InspectorLayoutState, x: Int) {
     when (layout.activeSplitter) {
         InspectorSplitter.Tree -> {
             val container = findNodeByKey(root, "dsgl-inspector-split-row")?.bounds ?: return
             if (container.width > 0) {
                 layout.treeRatio = (x - container.x).toFloat() / container.width
-            }
-        }
-
-        InspectorSplitter.Details -> {
-            val container = findNodeByKey(root, "dsgl-inspector-details")?.bounds ?: return
-            if (container.height > 0) {
-                layout.detailsBoxRatio = (y - container.y).toFloat() / container.height
             }
         }
 

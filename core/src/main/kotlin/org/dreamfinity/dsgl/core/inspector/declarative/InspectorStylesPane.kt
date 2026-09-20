@@ -28,14 +28,6 @@ internal fun UiScope.inspectorStylesSection(node: DOMNode?, onOpenColorPicker: (
             gap = STYLE_ROW_GAP.px
         }
     }) {
-        text("Styles", {
-            key = "dsgl-inspector-styles-label"
-            style = {
-                color = STYLE_LABEL_COLOR
-                fontSize = STYLE_HEADER_FONT.px
-                textWrap = TextWrap.NoWrap
-            }
-        })
         if (rows.isEmpty()) {
             text("No authored styles.", {
                 key = "dsgl-inspector-styles-empty"
@@ -175,10 +167,8 @@ private const val STYLE_SWATCH_GAP: Int = 6
 private const val STYLE_SWATCH_SIZE: Int = 16
 private const val STYLE_SWATCH_BORDER: Int = 0xFF0C0C0D.toInt()
 private const val STYLE_SWATCH_FALLBACK: Int = 0xFF3F4A57.toInt()
-private const val STYLE_HEADER_FONT: Int = 24
 private const val STYLE_FONT: Int = 24
 private const val STYLE_TAG_FONT: Int = 24
-private const val STYLE_LABEL_COLOR: Int = 0xFFC8D2DE.toInt()
 private const val STYLE_HINT_COLOR: Int = 0xFF8A98A8.toInt()
 private const val STYLE_VALUE_COLOR: Int = 0xFFC2CEDB.toInt()
 private const val STYLE_KIND_INLINE: Int = 0xFF7FD1A0.toInt()

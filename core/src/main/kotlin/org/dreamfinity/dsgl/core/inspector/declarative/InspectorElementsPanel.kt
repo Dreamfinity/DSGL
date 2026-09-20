@@ -16,6 +16,7 @@ internal fun UiScope.inspectorElementsPanel(
     onHover: (String?) -> Unit,
     onOpenColorPicker: (StyleProperty) -> Unit,
     layout: InspectorLayoutState,
+    detailsTab: DetailsTabContext,
 ) {
     val rowContext = TreeRowContext(selectedPath, expandedPaths, onSelect, onToggle, onHover)
     val selectedNode = scene.root?.let { resolveNodeByPath(it, selectedPath) }
@@ -51,16 +52,25 @@ internal fun UiScope.inspectorElementsPanel(
             }) {
                 inspectorTreePane(scene, rowContext)
             }
-            splitter("dsgl-inspector-splitter-h", rowSplitter = true)
-            inspectorDetailsColumn(selectedNode, layout, onOpenColorPicker)
+            splitter("dsgl-inspector-splitter-h")
+            inspectorDetailsColumn(selectedNode, layout, detailsTab, onOpenColorPicker)
         }
         inspectorBreadcrumbs(scene, selectedPath, onSelect)
     }
 }
 
+/**
+ * Box model on top, then the sub-tab strip, then whichever detail pane it selects.
+ *
+ * There is deliberately no ratio and no gutter here. The box model takes its natural height and scrolls when the
+ * panel is short; the detail pane absorbs the rest. A resizable split would need a stored ratio and a cursor-to-ratio
+ * conversion, and that conversion has to know how much space is actually divisible - which silently stops being true
+ * the moment a fixed-height child like the strip is added.
+ */
 private fun UiScope.inspectorDetailsColumn(
     selectedNode: DOMNode?,
     layout: InspectorLayoutState,
+    detailsTab: DetailsTabContext,
     onOpenColorPicker: (StyleProperty) -> Unit,
 ) {
     div({
@@ -79,46 +89,43 @@ private fun UiScope.inspectorDetailsColumn(
             style = {
                 display = Display.Flex
                 flexDirection = FlexDirection.Column
-                flexGrow = layout.detailsBoxRatio
                 flexShrink = 1f
-                flexBasis = 0.px
                 overflow = Overflow.Auto
                 padding = 4.px
             }
         }) {
             boxModelSection(selectedNode)
         }
-        splitter("dsgl-inspector-splitter-v", rowSplitter = false)
+        inspectorSubTabStrip(detailsTab)
         div({
-            key = "dsgl-inspector-styles-pane"
+            key = "dsgl-inspector-details-pane"
             style = {
                 display = Display.Flex
                 flexDirection = FlexDirection.Column
                 alignItems = AlignItems.Start
-                flexGrow = 1f - layout.detailsBoxRatio
+                flexGrow = 1f
                 flexShrink = 1f
                 flexBasis = 0.px
                 overflow = Overflow.Auto
                 padding = 4.px
             }
         }) {
-            inspectorStylesSection(selectedNode, onOpenColorPicker)
+            when (detailsTab.selected) {
+                InspectorDetailsTab.Styles -> inspectorStylesSection(selectedNode, onOpenColorPicker)
+                InspectorDetailsTab.Computed -> inspectorComputedSection(selectedNode)
+            }
         }
     }
 }
 
-private fun UiScope.splitter(nodeKey: String, rowSplitter: Boolean) {
+private fun UiScope.splitter(nodeKey: String) {
     div({
         key = nodeKey
         style = {
             backgroundColor = SPLITTER_BG
             flexGrow = 0f
             flexShrink = 0f
-            if (rowSplitter) {
-                width = SPLITTER_THICKNESS.px
-            } else {
-                height = SPLITTER_THICKNESS.px
-            }
+            width = SPLITTER_THICKNESS.px
         }
     })
 }

@@ -133,6 +133,95 @@ class InspectorElementsPanelTests {
         assertEquals(StyleProperty.FOREGROUND_COLOR, opened)
     }
 
+    @Test
+    fun `the details column shows both sub-tabs with styles selected by default`() {
+        val build = buildPanel(sampleScene())
+
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        val keys = collectKeys(build.root)
+        assertTrue(keys.contains("dsgl-inspector-subtab-styles"))
+        assertTrue(keys.contains("dsgl-inspector-subtab-computed"))
+        assertNull(findNode(build.root, "dsgl-inspector-computed"), "Styles is the default pane")
+    }
+
+    @Test
+    fun `clicking the computed sub-tab swaps the pane and keeps the box model`() {
+        val build = panelWithSelection()
+        assertNotNull(findNode(build.root, "dsgl-inspector-styles"), "styles pane renders before the switch")
+
+        clickKey(build, "dsgl-inspector-subtab-computed")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        assertNotNull(findNode(build.root, "dsgl-inspector-computed"))
+        assertNull(findNode(build.root, "dsgl-inspector-styles"), "the panes are mutually exclusive")
+        assertNotNull(findNode(build.root, "margin-top"), "the box model stays pinned above the strip")
+    }
+
+    @Test
+    fun `clicking back returns to the styles pane`() {
+        val build = panelWithSelection()
+        clickKey(build, "dsgl-inspector-subtab-computed")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+        assertNotNull(findNode(build.root, "dsgl-inspector-computed"), "must actually leave Styles first")
+
+        clickKey(build, "dsgl-inspector-subtab-styles")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        assertNotNull(findNode(build.root, "dsgl-inspector-styles"))
+        assertNull(findNode(build.root, "dsgl-inspector-computed"))
+    }
+
+    @Test
+    fun `the computed pane says something useful with and without a selection`() {
+        val build = buildPanel(sampleScene())
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+        clickKey(build, "dsgl-inspector-subtab-computed")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        assertEquals(
+            "Select a node to see its computed values.",
+            findText(build.root, "dsgl-inspector-computed-empty").text,
+        )
+
+        clickElement(build, "lbl:0")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        assertEquals(
+            "Computed values are not available yet.",
+            findText(build.root, "dsgl-inspector-computed-empty").text,
+        )
+    }
+
+    @Test
+    fun `the details column carries no vertical splitter`() {
+        // Removed deliberately: a resizable box/detail split needs a stored ratio and a cursor-to-ratio conversion,
+        // and that conversion silently goes wrong as soon as a fixed-height child such as the sub-tab strip is added.
+        val build = buildPanel(sampleScene())
+
+        build.rebuildIfDirty()
+
+        assertNull(findNode(build.root, "dsgl-inspector-splitter-v"))
+        assertNotNull(findNode(build.root, "dsgl-inspector-splitter-h"), "the tree/details splitter stays")
+    }
+
+    private fun panelWithSelection(): DomainHookRenderBuild {
+        val build = buildPanel(sampleScene())
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+        clickElement(build, "lbl:0")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+        return build
+    }
+
     private fun sampleScene(): InspectorScene {
         val appRoot =
             ContainerNode(stackLayout = false, key = "app-root").apply {

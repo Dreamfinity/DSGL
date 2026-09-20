@@ -14,6 +14,14 @@ internal class InspectorViewState {
             }
         }
 
+    var detailsTab: InspectorDetailsTab = InspectorDetailsTab.Styles
+        set(value) {
+            if (value != field) {
+                field = value
+                onChanged?.invoke()
+            }
+        }
+
     var selectedPath: String? = null
         set(value) {
             if (value != field) {
