@@ -1095,8 +1095,8 @@ object StyleEngine {
                             allowNegative = false,
                         ),
                 )
-            StyleProperty.BACKGROUND_COLOR -> current.copy(backgroundColor = parseColor(literal))
-            StyleProperty.BACKGROUND_IMAGE -> current.copy(backgroundImage = parseStringLiteral(literal))
+            StyleProperty.BACKGROUND_COLOR -> current.copy(backgroundColor = parseOptionalColor(literal))
+            StyleProperty.BACKGROUND_IMAGE -> current.copy(backgroundImage = parseOptionalStringLiteral(literal))
             StyleProperty.BORDER_COLOR -> current.copy(borderColor = parseColor(literal))
             StyleProperty.BORDER_WIDTH ->
                 current.copy(
@@ -1113,17 +1113,21 @@ object StyleEngine {
             StyleProperty.FOREGROUND_COLOR -> current.copy(foregroundColor = parseColor(literal))
             StyleProperty.FONT_ID -> current.copy(fontId = parseStringLiteral(literal))
             StyleProperty.FONT_SIZE -> {
-                val fontSizeValue = parseLengthLiteral(literal, allowNegative = false)
-                current.copy(
-                    fontSize =
-                        resolveFontSizePx(
-                            fontSizeValue = fontSizeValue,
-                            current = current,
-                            parentComputed = parentComputed,
-                            rootFontSizePx = rootFontSizePx,
-                        ).coerceAtLeast(1),
-                    fontSizeValue = fontSizeValue,
-                )
+                val fontSizeValue = parseOptionalNonNegativeLengthLiteral(literal)
+                if (fontSizeValue == null) {
+                    current.copy(fontSize = null, fontSizeValue = null)
+                } else {
+                    current.copy(
+                        fontSize =
+                            resolveFontSizePx(
+                                fontSizeValue = fontSizeValue,
+                                current = current,
+                                parentComputed = parentComputed,
+                                rootFontSizePx = rootFontSizePx,
+                            ).coerceAtLeast(1),
+                        fontSizeValue = fontSizeValue,
+                    )
+                }
             }
             StyleProperty.LINE_HEIGHT ->
                 current.copy(
@@ -1135,27 +1139,27 @@ object StyleEngine {
             StyleProperty.OBFUSCATED -> current.copy(obfuscated = parseBooleanLike(literal))
             StyleProperty.WIDTH ->
                 current.copy(
-                    width = parseLengthLiteral(literal, allowNegative = false),
+                    width = parseOptionalNonNegativeLengthLiteral(literal),
                 )
             StyleProperty.HEIGHT ->
                 current.copy(
-                    height = parseLengthLiteral(literal, allowNegative = false),
+                    height = parseOptionalNonNegativeLengthLiteral(literal),
                 )
             StyleProperty.MIN_WIDTH ->
                 current.copy(
-                    minWidth = parseOptionalConstraintLengthLiteral(literal),
+                    minWidth = parseOptionalNonNegativeLengthLiteral(literal),
                 )
             StyleProperty.MIN_HEIGHT ->
                 current.copy(
-                    minHeight = parseOptionalConstraintLengthLiteral(literal),
+                    minHeight = parseOptionalNonNegativeLengthLiteral(literal),
                 )
             StyleProperty.MAX_WIDTH ->
                 current.copy(
-                    maxWidth = parseOptionalConstraintLengthLiteral(literal),
+                    maxWidth = parseOptionalNonNegativeLengthLiteral(literal),
                 )
             StyleProperty.MAX_HEIGHT ->
                 current.copy(
-                    maxHeight = parseOptionalConstraintLengthLiteral(literal),
+                    maxHeight = parseOptionalNonNegativeLengthLiteral(literal),
                 )
             StyleProperty.ALIGN -> current.copy(align = parseAlign(literal))
             StyleProperty.DISPLAY -> current.copy(display = parseDisplay(literal))
@@ -1220,7 +1224,7 @@ object StyleEngine {
         return parsed
     }
 
-    private fun parseOptionalConstraintLengthLiteral(literal: String): CssLength? {
+    private fun parseOptionalNonNegativeLengthLiteral(literal: String): CssLength? {
         val parsed = parseOptionalCssLength(literal)
         if (parsed != null && parsed.value < 0f) {
             error("Negative length is not allowed: '$literal'.")

@@ -91,6 +91,17 @@ fun parseColor(raw: String): Int {
     }
 }
 
+/**
+ * Colour parser that understands the `none` sentinel, mirroring [parseOptionalCssLength].
+ *
+ * Only properties whose [ComputedStyle] field is nullable may use this - `border-color` and `color` are non-null and
+ * must keep using [parseColor].
+ */
+fun parseOptionalColor(raw: String): Int? {
+    if (raw.trim().lowercase() == "none") return null
+    return parseColor(raw)
+}
+
 fun parseAlign(raw: String): StyleAlign =
     when (raw.trim().lowercase()) {
         "start", "left", "top" -> StyleAlign.START
@@ -355,6 +366,16 @@ fun parseStringLiteral(raw: String): String {
     return trimmed
 }
 
+/**
+ * String parser that understands the bare `none` sentinel.
+ *
+ * The check runs against the raw text *before* quote stripping, so a quoted `"none"` stays a literal path.
+ */
+fun parseOptionalStringLiteral(raw: String): String? {
+    if (raw.trim().lowercase() == "none") return null
+    return parseStringLiteral(raw)
+}
+
 fun validateLiteralForProperty(
     property: StyleProperty,
     literal: String,
@@ -379,12 +400,13 @@ fun validateLiteralForProperty(
                 warningKey = deprecatedLengthWarningKey,
             )
 
-        StyleProperty.BACKGROUND_COLOR,
+        StyleProperty.BACKGROUND_COLOR -> parseOptionalColor(literal)
+
         StyleProperty.BORDER_COLOR,
         StyleProperty.FOREGROUND_COLOR,
         -> parseColor(literal)
 
-        StyleProperty.BACKGROUND_IMAGE -> parseStringLiteral(literal)
+        StyleProperty.BACKGROUND_IMAGE -> parseOptionalStringLiteral(literal)
         StyleProperty.FONT_ID -> parseStringLiteral(literal)
 
         StyleProperty.BORDER_WIDTH ->
@@ -402,15 +424,15 @@ fun validateLiteralForProperty(
             )
         StyleProperty.FONT_SIZE -> {
             val parsed =
-                parseCssLength(
+                parseOptionalCssLength(
                     raw = literal,
                     allowUnitlessZero = true,
                 )
-            require(parsed.value >= 0f) { "font-size must be non-negative." }
+            require(parsed == null || parsed.value >= 0f) { "font-size must be non-negative." }
         }
         StyleProperty.LINE_HEIGHT -> StylePropertyRegistry.parseLineHeightLiteral(property, literal)
-        StyleProperty.WIDTH -> validateLengthLiteral(literal, allowNegative = false)
-        StyleProperty.HEIGHT -> validateLengthLiteral(literal, allowNegative = false)
+        StyleProperty.WIDTH -> validateOptionalLengthLiteral(literal)
+        StyleProperty.HEIGHT -> validateOptionalLengthLiteral(literal)
         StyleProperty.MIN_WIDTH,
         StyleProperty.MIN_HEIGHT,
         StyleProperty.MAX_WIDTH,
@@ -468,6 +490,13 @@ fun validateLiteralForProperty(
 private fun validateLengthLiteral(literal: String, allowNegative: Boolean) {
     val parsed = parseCssLength(literal)
     if (!allowNegative && parsed.value < 0f) {
+        error("Negative length is not allowed: '$literal'.")
+    }
+}
+
+private fun validateOptionalLengthLiteral(literal: String) {
+    val parsed = parseOptionalCssLength(literal)
+    if (parsed != null && parsed.value < 0f) {
         error("Negative length is not allowed: '$literal'.")
     }
 }

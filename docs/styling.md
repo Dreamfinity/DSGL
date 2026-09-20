@@ -83,7 +83,7 @@ Supported color formats:
 | Property                  | Accepted values                           | Notes                                 |
 |---------------------------|-------------------------------------------|---------------------------------------|
 | `display`                 | `block`, `inline`, `none`, `flex`, `grid` | Container flow mode                   |
-| `width`, `height`         | CSS length                                | `auto` is not accepted as DSS literal |
+| `width`, `height`         | CSS length or `auto`                      | `auto` means unset (sized by layout)  |
 | `min-width`, `min-height` | CSS length or `auto`                      | `auto` means unset                    |
 | `max-width`, `max-height` | CSS length or `auto`                      | `auto` means unset                    |
 | `margin`                  | 1-4 CSS lengths                           | Negative values allowed               |
@@ -160,8 +160,8 @@ style = {
 
 | Property           | Accepted values                | Notes                                             |
 |--------------------|--------------------------------|---------------------------------------------------|
-| `background-color` | hex color                      |                                                   |
-| `background-image` | string path                    | Rendered as one stretched image to element bounds |
+| `background-color` | hex color or `none`            | `none` means unset (no background painted)        |
+| `background-image` | string path or `none`          | Stretched to element bounds; `none` means unset   |
 | `border-color`     | hex color                      |                                                   |
 | `border-width`     | 1-4 CSS lengths                | Non-negative; per-side like `margin`/`padding`    |
 | `border-radius`    | CSS length                     | Parsed/applied, but see partial section           |
@@ -238,7 +238,7 @@ style = {
 | Property          | Accepted values                                                 | Notes                         |
 |-------------------|-----------------------------------------------------------------|-------------------------------|
 | `font-id`         | string                                                          | Inherited                     |
-| `font-size`       | CSS length                                                      | Inherited; resolved to px     |
+| `font-size`       | CSS length or `auto`                                            | Inherited; `auto` means unset |
 | `line-height`     | `normal` or CSS length                                          | Inherited                     |
 | `font-weight`     | `normal`, `bold`                                                | Inherited                     |
 | `font-style`      | `normal`, `italic`                                              | Inherited                     |
