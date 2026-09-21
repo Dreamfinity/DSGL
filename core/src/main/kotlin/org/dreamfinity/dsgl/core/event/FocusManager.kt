@@ -57,6 +57,21 @@ object FocusManager {
         return true
     }
 
+    /**
+     * Re-resolves focus after [root]'s tree was reconciled, when the focused node belongs to that tree.
+     *
+     * Called from `DomTree.reconcileWith`, because reconciliation is what invalidates node identity - every surface
+     * that reconciles a retained tree needs this, and none of them should have to remember.
+     *
+     * Guarded deliberately: [retainFocus] *clears* focus it cannot find, so running it for a tree that does not
+     * hold focus would blur an editor on another surface. `updateRootReference` stays false so a secondary surface
+     * does not hijack the `lastRoot` that [requestFocusByKey] falls back on.
+     */
+    fun retainFocusWithin(root: DOMNode) {
+        if (focusedNodeWithin(root) == null) return
+        retainFocus(root, updateRootReference = false)
+    }
+
     /** Clears current focus. */
     fun clearFocus() {
         requestFocus(null)

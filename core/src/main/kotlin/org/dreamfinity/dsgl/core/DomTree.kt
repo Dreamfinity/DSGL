@@ -9,6 +9,7 @@ import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.dom.reconcile.DomReconcileResult
 import org.dreamfinity.dsgl.core.dom.reconcile.DomReconciler
 import org.dreamfinity.dsgl.core.event.EventBus
+import org.dreamfinity.dsgl.core.event.FocusManager
 import org.dreamfinity.dsgl.core.event.MouseClickEvent
 import org.dreamfinity.dsgl.core.event.dispatchClick
 import org.dreamfinity.dsgl.core.hooks.ref.RefManager
@@ -193,6 +194,10 @@ class DomTree(
         laidOut = false
         commandsDirty = true
         chunksByNode.clear()
+        // Reconciliation is what invalidates node identity, so focus is re-resolved here rather than by each
+        // caller - the application root, the per-domain hook builds and the modal portal all reconcile through
+        // this one function, and so will any future domain.
+        FocusManager.retainFocusWithin(root)
         return result
     }
 
