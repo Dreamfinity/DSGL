@@ -165,7 +165,8 @@ private fun UiScope.colorSwatch(entry: StyleRowEntry, onOpenColorPicker: (StyleP
     })
 }
 
-private fun swatchColor(literal: String): Int = runCatching { parseColor(literal) }.getOrNull() ?: STYLE_SWATCH_FALLBACK
+internal fun swatchColor(literal: String): Int =
+    runCatching { parseColor(literal) }.getOrNull() ?: STYLE_SWATCH_FALLBACK
 
 /**
  * Whether a colour row should carry a swatch at all.

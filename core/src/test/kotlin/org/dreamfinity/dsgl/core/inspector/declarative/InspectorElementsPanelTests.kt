@@ -10,6 +10,7 @@ import org.dreamfinity.dsgl.core.dom.layout.Insets
 import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.event.EventBus
+import org.dreamfinity.dsgl.core.event.FocusManager
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.event.MouseClickEvent
 import org.dreamfinity.dsgl.core.event.dispatchClick
@@ -94,6 +95,7 @@ class InspectorElementsPanelTests {
     fun cleanup() {
         StyleEngine.clearAllInspectorOverrides()
         StyleEngine.clearCache()
+        FocusManager.clearFocus()
     }
 
     @Test
@@ -177,8 +179,14 @@ class InspectorElementsPanelTests {
     }
 
     @Test
-    fun `the computed pane says something useful with and without a selection`() {
-        val build = buildPanel(sampleScene())
+    fun `the computed pane prompts for a selection and then lists rows`() {
+        val scene = sampleScene()
+        val target =
+            scene.root
+                ?.children
+                ?.first() ?: error("sample child missing")
+        StyleEngine.setInspectorOverrideLiteral(target, StyleProperty.WIDTH, "42px").getOrThrow()
+        val build = buildPanel(scene)
         build.rebuildIfDirty()
         build.tree.render(ctx, VIEWPORT, VIEWPORT)
         clickKey(build, "dsgl-inspector-subtab-computed")
@@ -189,14 +197,18 @@ class InspectorElementsPanelTests {
             "Select a node to see its computed values.",
             findText(build.root, "dsgl-inspector-computed-empty").text,
         )
+        assertNull(findNode(build.root, "dsgl-inspector-computed-filter"), "no node, no controls")
 
         clickElement(build, "lbl:0")
         build.rebuildIfDirty()
         build.tree.render(ctx, VIEWPORT, VIEWPORT)
 
-        assertEquals(
-            "Computed values are not available yet.",
-            findText(build.root, "dsgl-inspector-computed-empty").text,
+        assertNull(findNode(build.root, "dsgl-inspector-computed-empty"), "the prompt is replaced by real rows")
+        assertNotNull(findNode(build.root, "dsgl-inspector-computed-filter"))
+        assertNotNull(findNode(build.root, "dsgl-inspector-computed-showall"))
+        assertNotNull(
+            findNode(build.root, "computed-row:${StyleProperty.WIDTH.key}"),
+            "a property with an override is not at its default, so it shows without show-all",
         )
     }
 
@@ -250,6 +262,42 @@ class InspectorElementsPanelTests {
 
         assertTrue(strip.bounds.height > 0, "the strip must survive a short panel, got ${strip.bounds.height}")
         assertTrue(pane.bounds.height > 0, "the detail pane must survive a short panel, got ${pane.bounds.height}")
+    }
+
+    @Test
+    fun `leaving the computed tab drops focus that lived in the pane being replaced`() {
+        // The filter box is the inspector's first focusable node inside a swappable pane, and a sub-tab button is
+        // not focusable - resolveFocusable walks upward and finds nothing, so clicking one does not blur. Without
+        // the explicit clear, switching away leaves FocusManager pointing at a node no longer in the tree.
+        val build = panelWithSelection()
+        clickKey(build, "dsgl-inspector-subtab-computed")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        val filter = findNode(build.root, "dsgl-inspector-computed-filter") ?: error("filter box missing")
+        FocusManager.requestFocus(filter)
+        assertTrue(FocusManager.isFocused(filter), "seed: the filter must actually hold focus")
+
+        clickKey(build, "dsgl-inspector-subtab-styles")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        assertNull(findNode(build.root, "dsgl-inspector-computed-filter"), "the filter is gone from the tree")
+        assertFalse(FocusManager.isFocused(filter), "so focus must not still point at it")
+    }
+
+    @Test
+    fun `focus elsewhere survives a sub-tab switch`() {
+        // The clear is scoped to the pane being replaced; a box-model input sits above the strip and is untouched.
+        val build = panelWithSelection()
+        val marginTop = findNode(build.root, "margin-top") ?: error("box model input missing")
+        FocusManager.requestFocus(marginTop)
+
+        clickKey(build, "dsgl-inspector-subtab-computed")
+        build.rebuildIfDirty()
+        build.tree.render(ctx, VIEWPORT, VIEWPORT)
+
+        assertTrue(FocusManager.isFocused(marginTop), "the box model is not part of the swapped subtree")
     }
 
     private fun panelWithSelection(): DomainHookRenderBuild {

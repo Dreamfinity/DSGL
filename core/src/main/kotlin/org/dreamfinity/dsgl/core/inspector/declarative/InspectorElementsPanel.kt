@@ -98,7 +98,7 @@ private fun UiScope.inspectorDetailsColumn(
         }
         inspectorSubTabStrip(detailsTab)
         div({
-            key = "dsgl-inspector-details-pane"
+            key = DETAILS_PANE_KEY
             style = {
                 display = Display.Flex
                 flexDirection = FlexDirection.Column
@@ -112,7 +112,7 @@ private fun UiScope.inspectorDetailsColumn(
         }) {
             when (detailsTab.selected) {
                 InspectorDetailsTab.Styles -> inspectorStylesSection(selectedNode, onOpenColorPicker)
-                InspectorDetailsTab.Computed -> inspectorComputedSection(selectedNode)
+                InspectorDetailsTab.Computed -> inspectorComputedSection(selectedNode, detailsTab.computed)
             }
         }
     }
