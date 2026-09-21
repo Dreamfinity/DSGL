@@ -1,11 +1,15 @@
 package org.dreamfinity.dsgl.core.inspector.declarative
 
+import org.dreamfinity.dsgl.core.dom.applyParent
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
 import org.dreamfinity.dsgl.core.inspector.InspectorComputedStyleSupport
 import org.dreamfinity.dsgl.core.style.StyleEngine
 import org.dreamfinity.dsgl.core.style.StyleProperty
 import org.dreamfinity.dsgl.core.style.StyleSourceKind
 import org.dreamfinity.dsgl.core.style.validateLiteralForProperty
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -96,5 +100,81 @@ class InspectorStylesPaneTests {
         assertTrue(isSwatchableColor("#FF112233"))
         assertTrue(isSwatchableColor("#ABC"))
         assertFalse(isSwatchableColor("none"))
+    }
+
+    @Test
+    fun `a property won by a stylesheet rule names the selector and the file`() {
+        val target = styledTarget(".target { background-color: #FF112233; }")
+
+        val rows = inspectorStyleRows(StyleEngine.inspect(target))
+        val background = rows.firstOrNull { it.key == StyleProperty.BACKGROUND_COLOR.key }
+
+        assertNotNull(background)
+        assertEquals(StyleSourceKind.Selector, background.kind)
+        assertTrue(
+            background.source
+                .orEmpty()
+                .startsWith(".target @ "),
+            "the row must carry the concrete winner, got ${background.source}",
+        )
+        // StyleRule.fileName is the file's full path, so the display form keeps only the name.
+        assertEquals(".target @ contract.dss", concreteSource(background.source))
+    }
+
+    @Test
+    fun `an origin word that the kind tag already says is suppressed`() {
+        // `inspect` records a bare word for every kind except a stylesheet rule, so rendering it beside the kind tag
+        // unconditionally would print "override  inspector" and "inherited  inherited".
+        val node = ContainerNode(stackLayout = false, key = "suppressed-source-node")
+        StyleEngine.setInspectorOverrideLiteral(node, StyleProperty.BACKGROUND_COLOR, "#FF112233").getOrThrow()
+        try {
+            val rows = inspectorStyleRows(StyleEngine.inspect(node))
+            val background = rows.firstOrNull { it.key == StyleProperty.BACKGROUND_COLOR.key }
+
+            assertNotNull(background)
+            assertEquals("inspector", background.source, "the row still carries it")
+            assertNull(concreteSource(background.source), "but it adds nothing next to the kind tag")
+        } finally {
+            StyleEngine.clearAllInspectorOverrides()
+        }
+    }
+
+    @Test
+    fun `an important marker is not suppressed, because it says more than the bare word`() {
+        assertEquals("inline !important", concreteSource("inline !important"))
+        assertEquals(".a @ x.dss !important", concreteSource(".a @ x.dss !important"))
+        assertEquals(".a @ x.dss !important", concreteSource(""".a @ C:\styles\x.dss !important"""))
+        assertEquals(".a @ x.dss", concreteSource(".a @ /opt/styles/x.dss"))
+        assertNull(concreteSource("inline"))
+        assertNull(concreteSource("inherited"))
+        assertNull(concreteSource("default"))
+        assertNull(concreteSource("unknown"))
+        assertNull(concreteSource(null))
+        assertNull(concreteSource("   "))
+    }
+
+    private fun styledTarget(dss: String): ContainerNode {
+        val dir = Files.createTempDirectory("dsgl-provenance-").toFile()
+        tempDirs += dir
+        dir.resolve("contract.dss").writeText(dss)
+        StyleEngine.setStylesDirectory(dir)
+        StyleEngine.forceReloadStylesheets()
+
+        val root = ContainerNode(stackLayout = false, key = "root")
+        val target = ContainerNode(stackLayout = false, key = "target").applyParent(root)
+        target.setClassNames("target")
+        StyleEngine.applyStylesRecursively(root)
+        return target
+    }
+
+    private val tempDirs: MutableList<File> = mutableListOf()
+
+    @AfterTest
+    fun cleanupProvenance() {
+        StyleEngine.clearAllInspectorOverrides()
+        StyleEngine.clearCache()
+        StyleEngine.setStylesDirectory(null)
+        tempDirs.forEach { it.deleteRecursively() }
+        tempDirs.clear()
     }
 }

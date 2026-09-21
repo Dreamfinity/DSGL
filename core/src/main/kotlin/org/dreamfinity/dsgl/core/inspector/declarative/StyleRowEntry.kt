@@ -13,4 +13,10 @@ internal class StyleRowEntry(
      * Null for the ordinary case where [value] is the literal.
      */
     val resolvedFrom: String? = null,
+    /**
+     * Where the winning declaration came from, as `StyleEngine.inspect` reports it - `selector @ file.dss` for a
+     * stylesheet rule, otherwise a bare origin word that [kind] already conveys. Null only if the property has no
+     * recorded source at all.
+     */
+    val source: String? = null,
 )

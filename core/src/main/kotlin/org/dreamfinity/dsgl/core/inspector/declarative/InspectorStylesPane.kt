@@ -86,16 +86,67 @@ private fun UiScope.styleRow(entry: StyleRowEntry, onOpenColorPicker: (StyleProp
                 colorSwatch(entry, onOpenColorPicker)
             }
         }
-        text(kindLabel(entry.kind), {
-            key = "style-kind:${entry.key}"
+        div({
+            key = "style-origin-group:${entry.key}"
             style = {
-                color = kindColor(entry.kind)
-                fontSize = STYLE_TAG_FONT.px
-                textWrap = TextWrap.NoWrap
+                display = Display.Flex
+                flexDirection = FlexDirection.Row
+                alignItems = AlignItems.Center
+                flexShrink = 0f
+                gap = STYLE_SWATCH_GAP.px
             }
-        })
+        }) {
+            concreteSource(entry.source)?.let { source ->
+                text(source, {
+                    key = "style-source:${entry.key}"
+                    style = {
+                        color = STYLE_HINT_COLOR
+                        fontSize = STYLE_TAG_FONT.px
+                        textWrap = TextWrap.NoWrap
+                    }
+                })
+            }
+            text(kindLabel(entry.kind), {
+                key = "style-kind:${entry.key}"
+                style = {
+                    color = kindColor(entry.kind)
+                    fontSize = STYLE_TAG_FONT.px
+                    textWrap = TextWrap.NoWrap
+                }
+            })
+        }
     }
 }
+
+/**
+ * The source as the pane should show it, or null when it only restates what the kind tag already says.
+ *
+ * Two jobs. First, suppression: `StyleEngine.inspect` records a bare origin word for every kind except a stylesheet
+ * rule, so rendering it unconditionally beside the kind tag would print `inherited  inherited`. An `!important`
+ * suffix does not match a bare word, so those stay visible - the wanted behaviour, not an accident.
+ *
+ * Second, shortening: `StylesheetManager` sets `StyleRule.fileName` to the file's **full path**, which would run a
+ * row far past the pane. Only the file name is shown. The full path stays in the data for anything that needs to
+ * find the file again.
+ */
+internal fun concreteSource(source: String?): String? {
+    val trimmed = source?.trim().orEmpty()
+    if (trimmed.isEmpty() || trimmed in REDUNDANT_SOURCES) return null
+    val separator = trimmed.indexOf(SOURCE_FILE_SEPARATOR)
+    if (separator < 0) return trimmed
+
+    val selector = trimmed.substring(0, separator)
+    val remainder = trimmed.substring(separator + SOURCE_FILE_SEPARATOR.length)
+    val suffix = IMPORTANT_SUFFIX.takeIf { remainder.endsWith(it) }.orEmpty()
+    val path = remainder.removeSuffix(suffix)
+    val fileName = path.substringAfterLast('/').substringAfterLast(WINDOWS_PATH_SEPARATOR)
+    return "$selector$SOURCE_FILE_SEPARATOR$fileName$suffix"
+}
+
+private const val SOURCE_FILE_SEPARATOR: String = " @ "
+private const val IMPORTANT_SUFFIX: String = " !important"
+private const val WINDOWS_PATH_SEPARATOR: Char = '\\'
+private val REDUNDANT_SOURCES: Set<String> = setOf("default", "inherited", "inline", "inspector", "unknown")
 
 private fun UiScope.colorSwatch(entry: StyleRowEntry, onOpenColorPicker: (StyleProperty) -> Unit) {
     div({
@@ -138,6 +189,7 @@ internal fun inspectorStyleRows(inspection: StyleInspection): List<StyleRowEntry
                 kind = kind,
                 property = property,
                 resolvedFrom = display.resolvedFrom,
+                source = inspection.propertySources[property]?.source,
             )
         }
     }
