@@ -1,11 +1,15 @@
 package org.dreamfinity.dsgl.core.portal.panel
 
 import org.dreamfinity.dsgl.core.dom.DOMNode
+import org.dreamfinity.dsgl.core.dom.applyParent
+import org.dreamfinity.dsgl.core.dom.elements.TextInputNode
 import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.dom.layout.Size
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
+import org.dreamfinity.dsgl.core.event.FocusManager
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.render.RenderCommand
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,6 +25,64 @@ class FloatingPanelTests {
 
             override fun paint(commands: List<RenderCommand>) = Unit
         }
+
+    @AfterTest
+    fun clearFocusAfterTest() {
+        FocusManager.clearFocus()
+    }
+
+    @Test
+    fun `grabbing the header blurs an input focused inside the panel`() {
+        // A header press returns true, and a surface's manual dispatch short-circuits on that
+        // (dispatchManualThenDomFallback), so the DOM router never posts the press and the usual
+        // FocusManager.updateFocusFromTarget blur never runs. Measured on the inspector before this fix:
+        // header press = consumed, edge press = consumed, body press = not consumed.
+        val (panel, body) = panelWithFocusableBody()
+        val input = TextInputNode(text = "typed", key = "panel-input").applyParent(body)
+        FocusManager.requestFocus(input)
+        assertTrue(FocusManager.isFocused(input), "seed: the input must hold focus first")
+
+        assertTrue(panel.handleMouseDown(120, 44, MouseButton.LEFT), "a header press is consumed for the drag")
+
+        assertFalse(FocusManager.isFocused(input), "grabbing the header must drop focus held inside the panel")
+    }
+
+    @Test
+    fun `a body press leaves focus alone, because the dom router still sees it`() {
+        val (panel, body) = panelWithFocusableBody()
+        val input = TextInputNode(text = "typed", key = "panel-input-2").applyParent(body)
+        FocusManager.requestFocus(input)
+
+        panel.handleMouseDown(120, 140, MouseButton.LEFT)
+
+        assertTrue(FocusManager.isFocused(input), "the panel must not blur presses it does not consume")
+    }
+
+    @Test
+    fun `chrome presses do not blur focus that lives outside the panel`() {
+        val (panel, _) = panelWithFocusableBody()
+        val outside = TextInputNode(text = "elsewhere", key = "outside-input")
+        FocusManager.requestFocus(outside)
+
+        panel.handleMouseDown(120, 44, MouseButton.LEFT)
+
+        assertTrue(FocusManager.isFocused(outside), "one panel's chrome must not blur an editor somewhere else")
+    }
+
+    private fun panelWithFocusableBody(): Pair<FloatingPanel, DOMNode> {
+        val panelState = FloatingPanelState().apply { updateFromRect(Rect(30, 40, 240, 180)) }
+        val panel =
+            FloatingPanel(
+                ownerId = "focus-owner",
+                panelState = panelState,
+                dragSession = FloatingPanelDragSession(),
+            )
+        panel.configure(title = "Focus", draggable = true)
+        val body = FillNode("focus-body")
+        panel.setBodyContent(body)
+        panel.node().render(ctx, 0, 0, 800, 600)
+        return panel to body
+    }
 
     @Test
     fun `panel uses native node path and does not expose legacy append commands api`() {

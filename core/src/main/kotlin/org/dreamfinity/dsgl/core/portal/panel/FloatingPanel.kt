@@ -14,6 +14,7 @@ import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.dsl.text
 import org.dreamfinity.dsgl.core.event.EventBus
+import org.dreamfinity.dsgl.core.event.FocusManager
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.event.collectHoverChain
 import org.dreamfinity.dsgl.core.style.Display
@@ -231,6 +232,7 @@ class FloatingPanel(
         if (resizable && !localFrame.bodyRect.contains(mouseX, mouseY)) {
             val resizeHandle = resolveResizeHandle(localFrame.panelRect, mouseX, mouseY)
             if (resizeHandle != null) {
+                blurContentFocus()
                 dragSession.begin(
                     ownerId = ownerId,
                     type = FloatingPanelDragType.PanelResize,
@@ -244,8 +246,26 @@ class FloatingPanel(
         }
         if (!draggable) return false
         if (!localFrame.headerRect.contains(mouseX, mouseY)) return false
+        blurContentFocus()
         beginMoveDrag(mouseX, mouseY)
         return true
+    }
+
+    /**
+     * Drops focus held inside this panel's body when a press is consumed for panel chrome.
+     *
+     * A move or resize press returns `true`, and a surface's manual dispatch short-circuits on that
+     * (`dispatchManualThenDomFallback`), so the DOM router never posts the press and the usual
+     * `FocusManager.updateFocusFromTarget` blur never runs. Without this, grabbing a panel's title bar while one of
+     * its own inputs is focused leaves that input focused and still swallowing keystrokes.
+     *
+     * Scoped to this panel's own body: a press on one panel's chrome must not blur an editor somewhere else.
+     */
+    private fun blurContentFocus() {
+        val body = bodyContentNode ?: return
+        if (FocusManager.focusedNodeWithin(body) != null) {
+            FocusManager.clearFocus()
+        }
     }
 
     fun handleMouseMove(
