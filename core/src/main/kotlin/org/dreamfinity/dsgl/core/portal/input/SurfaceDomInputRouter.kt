@@ -82,7 +82,13 @@ class SurfaceDomInputRouter(
         restoreDragCapture(root)
         updateHoverLocal(root, hoverChain, mouseX, mouseY, 0, 0)
         hoverTarget = hoverChain.lastOrNull()
-        val target = hoverTarget ?: return false
+        val target =
+            hoverTarget ?: run {
+                // Nothing here to post a press to, so the usual blur never runs. Clicking a panel's empty space is
+                // still clicking away from its focused editor.
+                FocusManager.blurFocusWithin(root)
+                return false
+            }
 
         val down = MouseDownEvent(mouseX, mouseY, button)
         down.target = target

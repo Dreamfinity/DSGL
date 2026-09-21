@@ -21,6 +21,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class SurfaceDomInputRouterTests {
@@ -548,6 +549,41 @@ class SurfaceDomInputRouterTests {
         router.handleKeyDown(KeyCodes.ESCAPE, 0.toChar())
 
         assertTrue(FocusManager.isFocused(input), "a handled escape must not blur")
+    }
+
+    @Test
+    fun `a press that resolves to no node still blurs this surface's focused input`() {
+        // Container nodes are not hit-test targets, so most of a panel's body resolves to nothing. Measured on the
+        // real inspector: of 34 sampled columns per body row, 33 found no target. Such a press posts no event, so
+        // EventBus's usual blur never runs.
+        val (root, router) = createSurfaceRouter("void")
+        val input = TextInputNode(text = "abc", key = "void-input").apply { bounds = Rect(20, 20, 180, 24) }
+        input.applyParent(root)
+
+        assertTrue(router.handleMouseDown(24, 24, MouseButton.LEFT))
+        router.handleMouseUp(24, 24, MouseButton.LEFT)
+        assertTrue(FocusManager.isFocused(input), "seed: the input must hold focus first")
+
+        assertFalse(router.handleMouseDown(300, 180, MouseButton.LEFT), "nothing is there to consume the press")
+        router.handleMouseUp(300, 180, MouseButton.LEFT)
+
+        assertFalse(FocusManager.isFocused(input), "clicking empty space is still clicking away")
+    }
+
+    @Test
+    fun `a press that resolves to no node leaves another surface's focus alone`() {
+        // The guard. Surfaces overlap - the system portal root spans the whole viewport - so a press that misses
+        // this surface must not blur an editor that belongs to a different one.
+        val (otherRoot, _) = createSurfaceRouter("other")
+        val elsewhere = TextInputNode(text = "elsewhere", key = "other-input").apply { bounds = Rect(20, 20, 180, 24) }
+        elsewhere.applyParent(otherRoot)
+        FocusManager.requestFocus(elsewhere)
+
+        val (_, router) = createSurfaceRouter("empty")
+        router.handleMouseDown(300, 180, MouseButton.LEFT)
+        router.handleMouseUp(300, 180, MouseButton.LEFT)
+
+        assertSame(elsewhere, FocusManager.focusedNode(), "only focus owned by this surface may be blurred")
     }
 
     private fun createSurfaceRouter(key: String): Pair<ContainerNode, SurfaceDomInputRouter> {

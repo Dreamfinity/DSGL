@@ -72,6 +72,21 @@ object FocusManager {
         retainFocus(root, updateRootReference = false)
     }
 
+    /**
+     * Blurs focus belonging to [root] when a press inside that surface resolved to no node at all.
+     *
+     * Container nodes are not hit-test targets, so most of a panel's body resolves to nothing; such a press posts
+     * no event, which means `EventBus`'s usual `updateFocusFromTarget` blur never runs and a focused editor keeps
+     * focus even though the user clicked away from it.
+     *
+     * Shares [retainFocusWithin]'s guard, for the same reason: a press that misses *this* surface must not blur an
+     * editor that belongs to another one.
+     */
+    fun blurFocusWithin(root: DOMNode) {
+        if (focusedNodeWithin(root) == null) return
+        clearFocus()
+    }
+
     /** Clears current focus. */
     fun clearFocus() {
         requestFocus(null)
