@@ -500,6 +500,56 @@ class SurfaceDomInputRouterTests {
         assertEquals(0, clicks)
     }
 
+    @Test
+    fun `pressing a non-focusable node blurs the focused input`() {
+        val (root, router) = createSurfaceRouter("blur")
+        val input = TextInputNode(text = "abc", key = "blur-input").apply { bounds = Rect(20, 20, 180, 24) }
+        input.applyParent(root)
+        val plain = ButtonNode(text = "ok", key = "blur-plain").apply { bounds = Rect(20, 60, 180, 24) }
+        plain.applyParent(root)
+
+        assertTrue(router.handleMouseDown(24, 24, MouseButton.LEFT))
+        router.handleMouseUp(24, 24, MouseButton.LEFT)
+        assertTrue(FocusManager.isFocused(input), "seed: the input must hold focus first")
+
+        assertTrue(router.handleMouseDown(24, 64, MouseButton.LEFT))
+        router.handleMouseUp(24, 64, MouseButton.LEFT)
+
+        assertFalse(FocusManager.isFocused(input), "pressing a node that cannot take focus must blur")
+    }
+
+    @Test
+    fun `escape blurs the focused node, and a node that handles it keeps focus`() {
+        val (root, router) = createSurfaceRouter("esc")
+        val input = TextInputNode(text = "abc", key = "esc-input").apply { bounds = Rect(20, 20, 180, 24) }
+        input.applyParent(root)
+
+        assertTrue(router.handleMouseDown(24, 24, MouseButton.LEFT))
+        router.handleMouseUp(24, 24, MouseButton.LEFT)
+        assertTrue(FocusManager.isFocused(input), "seed: the input must hold focus first")
+
+        assertTrue(router.handleKeyDown(KeyCodes.ESCAPE, 0.toChar()))
+
+        assertFalse(FocusManager.isFocused(input), "escape must blur when nothing handled it")
+    }
+
+    @Test
+    fun `a node that cancels escape keeps focus`() {
+        // The focused node keeps first refusal, matching the application-root behaviour this mirrors.
+        val (root, router) = createSurfaceRouter("esc-cancel")
+        val input = TextInputNode(text = "abc", key = "esc-cancel-input").apply { bounds = Rect(20, 20, 180, 24) }
+        input.applyParent(root)
+        input.onKeyDown = { event -> event.cancelled = true }
+
+        assertTrue(router.handleMouseDown(24, 24, MouseButton.LEFT))
+        router.handleMouseUp(24, 24, MouseButton.LEFT)
+        assertTrue(FocusManager.isFocused(input), "seed: the input must hold focus first")
+
+        router.handleKeyDown(KeyCodes.ESCAPE, 0.toChar())
+
+        assertTrue(FocusManager.isFocused(input), "a handled escape must not blur")
+    }
+
     private fun createSurfaceRouter(key: String): Pair<ContainerNode, SurfaceDomInputRouter> {
         val root =
             ContainerNode(key = "$key-root").apply {

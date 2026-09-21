@@ -6,6 +6,7 @@ import org.dreamfinity.dsgl.core.dom.layout.AffineTransform2D
 import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.event.EventBus
 import org.dreamfinity.dsgl.core.event.FocusManager
+import org.dreamfinity.dsgl.core.event.KeyCodes
 import org.dreamfinity.dsgl.core.event.KeyboardKeyDownEvent
 import org.dreamfinity.dsgl.core.event.KeyboardKeyUpEvent
 import org.dreamfinity.dsgl.core.event.MouseButton
@@ -167,6 +168,11 @@ class SurfaceDomInputRouter(
         val event = KeyboardKeyDownEvent(keyChar = keyChar, keyCode = keyCode)
         event.target = focused
         EventBus.post(event)
+        // Escape blurs, mirroring DsglScreenHost's application-root handling, which portal surfaces never had: the
+        // focused node keeps first refusal through `cancelled`, and only an unhandled Escape drops focus.
+        if (!event.cancelled && keyCode == KeyCodes.ESCAPE) {
+            FocusManager.clearFocus()
+        }
         return true
     }
 
