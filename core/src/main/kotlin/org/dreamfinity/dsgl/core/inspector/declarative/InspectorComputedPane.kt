@@ -109,12 +109,20 @@ private fun UiScope.computedControls(state: ComputedPaneContext) {
             })
         (filter as? SingleLineInputNode)?.minContentWidth = COMPUTED_FILTER_MIN_WIDTH
 
+        text("Non-default", {
+            key = "dsgl-inspector-computed-showall-off-label"
+            style = {
+                color = COMPUTED_HINT_COLOR
+                fontSize = COMPUTED_TAG_FONT.px
+                textWrap = TextWrap.NoWrap
+            }
+        })
         toggle({
             key = "dsgl-inspector-computed-showall"
             checked = state.showAll
             onValueChange = { event -> state.onShowAllChange(event.parsedValue as? Boolean ?: false) }
         })
-        text("all", {
+        text("All", {
             key = "dsgl-inspector-computed-showall-label"
             style = {
                 color = COMPUTED_HINT_COLOR
