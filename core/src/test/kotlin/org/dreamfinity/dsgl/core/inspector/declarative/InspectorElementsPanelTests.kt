@@ -266,9 +266,14 @@ class InspectorElementsPanelTests {
 
     @Test
     fun `leaving the computed tab drops focus that lived in the pane being replaced`() {
-        // The filter box is the inspector's first focusable node inside a swappable pane, and a sub-tab button is
-        // not focusable - resolveFocusable walks upward and finds nothing, so clicking one does not blur. Without
-        // the explicit clear, switching away leaves FocusManager pointing at a node no longer in the tree.
+        // The filter box is the inspector's first focusable node inside a swappable pane, so switching away detaches
+        // a node FocusManager points at.
+        //
+        // Two different mechanisms cover this, and this test sees only the second. In-game the press blurs first:
+        // a sub-tab button is a ButtonNode, which is not focusable, so EventBus's updateFocusFromTarget resolves no
+        // focusable ancestor and clears focus before the handler runs. `clickKey` here uses dispatchClick, which
+        // never posts through EventBus - so what clears focus in this test is DomTree.reconcileWith's
+        // retainFocusWithin, which drops focus whose node is gone from the reconciled tree.
         val build = panelWithSelection()
         clickKey(build, "dsgl-inspector-subtab-computed")
         build.rebuildIfDirty()
@@ -288,7 +293,9 @@ class InspectorElementsPanelTests {
 
     @Test
     fun `focus elsewhere survives a sub-tab switch`() {
-        // The clear is scoped to the pane being replaced; a box-model input sits above the strip and is untouched.
+        // The counterpart to the test above: a box-model input sits above the strip and is not part of the swapped
+        // subtree, so reconciliation finds it again by key and focus stays on it. Together these two pin that the
+        // blur is scoped to what actually left the tree.
         val build = panelWithSelection()
         val marginTop = findNode(build.root, "margin-top") ?: error("box model input missing")
         FocusManager.requestFocus(marginTop)

@@ -1,10 +1,8 @@
 package org.dreamfinity.dsgl.core.inspector.declarative
 
-import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.div
-import org.dreamfinity.dsgl.core.event.FocusManager
 import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.StyleProperty
@@ -58,7 +56,7 @@ internal fun UiScope.declarativeInspectorShell(
                     detailsTab =
                         DetailsTabContext(
                             selected = viewState.detailsTab,
-                            onSelect = { selectDetailsTab(viewState, it) },
+                            onSelect = { viewState.detailsTab = it },
                             computed =
                                 ComputedPaneContext(
                                     filter = viewState.computedFilter,
@@ -81,33 +79,6 @@ internal fun UiScope.declarativeInspectorShell(
                 inspectorProfilerPanel(scene)
         }
     }
-}
-
-/**
- * Switches the details sub-tab, dropping focus first when it sits in the pane about to be replaced.
- *
- * The Computed filter is the inspector's first focusable node inside a swappable pane, and a sub-tab button is not
- * focusable - `resolveFocusable` walks upward and finds nothing, so clicking one leaves focus where it was. Without
- * this, switching away detaches the input while `FocusManager` still points at it, and keystrokes go nowhere.
- *
- * Scoped on purpose. The general fix is to drive `FocusManager.retainFocus(root, updateRootReference = false)` for
- * the System domain, which is never done today; unguarded that would steal focus from application inputs on every
- * inspector rebuild, so it needs its own task.
- */
-internal fun selectDetailsTab(viewState: InspectorViewState, tab: InspectorDetailsTab) {
-    if (tab != viewState.detailsTab && focusIsInsideDetailsPane()) {
-        FocusManager.clearFocus()
-    }
-    viewState.detailsTab = tab
-}
-
-private fun focusIsInsideDetailsPane(): Boolean {
-    var current: DOMNode? = FocusManager.focusedNode()
-    while (current != null) {
-        if (current.key == DETAILS_PANE_KEY) return true
-        current = current.parent
-    }
-    return false
 }
 
 private fun UiScope.inspectorPickButton(armed: Boolean, onToggle: () -> Unit) {
