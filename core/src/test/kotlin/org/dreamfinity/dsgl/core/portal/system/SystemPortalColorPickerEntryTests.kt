@@ -26,6 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -658,6 +659,32 @@ class SystemPortalColorPickerEntryTests {
         assertEquals(RgbChannelOrder.ARGB, updated.rgbOrder)
         assertEquals(1f, updated.color.a)
         assertEquals("dsgl-system-color-picker-input-value-1", FocusManager.focusedNode()?.key)
+    }
+
+    @Test
+    fun `closing the picker drops focus held by one of its value fields`() {
+        // Closed through the service, not the X, so this exercises the entry's own close path alone - the X also
+        // runs FloatingPanel's close-button blur, which would hide a missing one here. A field left "focused" after
+        // its popup unmounts is not harmless: a focused text input takes the keyboard from the inspector tree.
+        val host = SystemPortalHost(InspectorController())
+        val pickerService = host.systemInspectorColorPickerService()
+        val root = inspectedRoot()
+        try {
+            pickerService.open(anchorRect = Rect(120, 120, 20, 18), title = "Popup", state = popupState())
+            host.onInputFrame(1200, 800)
+            host.syncFrame(root, inspectedLayoutRevision = 1L, cursorX = 128, cursorY = 128, inspectorPointerCaptured = false)
+            val layout = host.debugSystemColorPickerBodyLayout() ?: error("layout missing")
+            val redInput = layout.inputSlots.firstOrNull { it.key == "r" } ?: error("r input missing")
+            assertTrue(host.handleMouseDown(redInput.inputRect.x + 2, redInput.inputRect.y + 2, MouseButton.LEFT))
+            val focusedKey = FocusManager.focusedNode()?.key as? String
+            assertTrue(focusedKey?.startsWith("dsgl-system-color-picker-input-value-") == true, "seed: got $focusedKey")
+
+            pickerService.close()
+
+            assertNull(FocusManager.focusedNode(), "a closed picker must not leave one of its fields focused")
+        } finally {
+            FocusManager.clearFocus()
+        }
     }
 
     @Test

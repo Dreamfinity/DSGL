@@ -2,12 +2,15 @@ package org.dreamfinity.dsgl.core.inspector.declarative
 
 import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
+import org.dreamfinity.dsgl.core.dom.elements.SingleLineInputNode
+import org.dreamfinity.dsgl.core.dom.elements.TextAreaNode
 import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.dsl.text
 import org.dreamfinity.dsgl.core.dsl.ui
+import org.dreamfinity.dsgl.core.event.FocusManager
 import org.dreamfinity.dsgl.core.event.KeyCodes
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.event.collectHoverChain
@@ -181,6 +184,9 @@ internal class DeclarativeInspectorPortalEntry(
                     .currentRectOrNull()
                     ?.contains(mouseX, mouseY) == true
             if (!overPanel) {
+                // The pick press is consumed here, so no MOUSEDOWN reaches the DOM and nothing else blurs a field
+                // being edited. Blurring first lets that field finish against the element it was editing.
+                FocusManager.blurFocusWithin(inspectorBuild.root)
                 performInspectorPick(scene, viewState, mouseX, mouseY)
                 pickConsumedDown = true
                 return true
@@ -226,6 +232,11 @@ internal class DeclarativeInspectorPortalEntry(
 
     override fun handleKeyDown(keyCode: Int, keyChar: Char): Boolean {
         if (!state.active) return false
+        // This entry is on the manual dispatch path, which runs before the DOM router delivers keys to the focused
+        // node - so without this, Up/Down would move the tree selection instead of reaching a field being edited,
+        // and Left/Right/Enter would reach both. Global on purpose: application and picker inputs need their keys
+        // too while the inspector is open.
+        if (isTextEditing(FocusManager.focusedNode())) return false
         val root = scene.root ?: return false
         val delta =
             when (keyCode) {
@@ -258,6 +269,9 @@ internal class DeclarativeInspectorPortalEntry(
         return true
     }
 }
+
+/** A focused node that consumes arrow keys, Home/End and Enter itself, so the tree's shortcuts must yield to it. */
+private fun isTextEditing(node: DOMNode?): Boolean = node is SingleLineInputNode || node is TextAreaNode
 
 internal fun performInspectorPick(
     scene: InspectorScene,

@@ -223,8 +223,13 @@ toggles and style reloads remain explicit screen-host dispatcher behavior.
 Focus is dropped and re-resolved by rules that belong to the library, not to any one domain. A node loses focus when a
 press resolves to no focusable ancestor, when a press inside its surface resolves to no node at all, when Escape
 reaches that surface without the focused node cancelling it, and when a floating panel's own chrome consumes a press
-to start a move or resize. The last three are surface-scoped: a press or a panel drag only blurs focus that belongs to
-the surface it happened in, so one panel's chrome cannot blur an editor somewhere else.
+to start a move or resize, or to close the panel. The last three are surface-scoped: a press or a panel drag only blurs
+focus that belongs to the surface it happened in, so one panel's chrome cannot blur an editor somewhere else. Closing a
+panel or popup always drops focus held inside it, since the content it unmounts can no longer hold focus meaningfully.
+
+The inspector's tree navigation handles keys on the System portal's manual path, which runs before the DOM router
+delivers a key to the focused node. It yields whenever a text input or text area is focused, on any surface, so arrow
+keys and Enter reach the field being edited instead of moving the tree selection.
 
 Retention is part of finishing a reconcile, because reconciliation is what invalidates node identity.
 `DomTree.reconcileWith` re-resolves focus for the tree it just reconciled — by node key first, then by recorded

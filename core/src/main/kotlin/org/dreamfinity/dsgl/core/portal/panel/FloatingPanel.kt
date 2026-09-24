@@ -226,6 +226,9 @@ class FloatingPanel(
             return false
         }
         if (!customHeader && includeCloseButton && localFrame.closeRect.contains(mouseX, mouseY)) {
+            // Consumed here, like a move or resize press, so the DOM blur never runs - and closing unmounts the body,
+            // which would otherwise leave focus on a node no longer in any tree.
+            blurContentFocus()
             onClose?.invoke()
             return true
         }

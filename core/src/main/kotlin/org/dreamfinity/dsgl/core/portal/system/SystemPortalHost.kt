@@ -17,6 +17,7 @@ import org.dreamfinity.dsgl.core.hooks.HookOwner
 import org.dreamfinity.dsgl.core.inspector.InspectorController
 import org.dreamfinity.dsgl.core.inspector.declarative.DeclarativeInspectorPortalEntry
 import org.dreamfinity.dsgl.core.inspector.declarative.InspectorHighlightOverlayEntry
+import org.dreamfinity.dsgl.core.inspector.declarative.InspectorViewState
 import org.dreamfinity.dsgl.core.portal.DomainPortalServices
 import org.dreamfinity.dsgl.core.portal.DomainSurfaceHost
 import org.dreamfinity.dsgl.core.portal.PortalFrameContext
@@ -263,6 +264,8 @@ class SystemPortalHost(
     internal fun debugEntryState(id: SystemPortalEntryId): SystemPortalEntryState? = entryRegistry.entry(id)?.state
 
     internal fun debugEntryNode(id: SystemPortalEntryId): DOMNode? = entryRegistry.entry(id)?.node
+
+    internal fun debugInspectorViewState(): InspectorViewState = inspectorEntry.viewState
 
     internal fun debugRegisteredEntryIds(): List<SystemPortalEntryId> = entryRegistry.allEntries().map { it.state.id }
 
@@ -525,6 +528,9 @@ class SystemPortalHost(
         }
 
         override fun close() {
+            // Closing unmounts the popup's DOM. A focused value field would otherwise stay "focused" while detached,
+            // and a focused text input takes the keyboard from other entries - the inspector tree included.
+            FocusManager.blurFocusWithin(node)
             popupMount.popupEngine.close(popupMount.ownerToken)
             state.dragSession.end()
             state.panelState.hide()

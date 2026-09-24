@@ -69,6 +69,30 @@ class FloatingPanelTests {
         assertTrue(FocusManager.isFocused(outside), "one panel's chrome must not blur an editor somewhere else")
     }
 
+    @Test
+    fun `the close button blurs an input focused inside the panel`() {
+        // Same short-circuit as the header: the close press is consumed, so the DOM blur never runs. Closing also
+        // unmounts the body, so without this focus would be left on a node that is no longer in any tree.
+        val panelState = FloatingPanelState().apply { updateFromRect(Rect(30, 40, 240, 180)) }
+        val panel =
+            FloatingPanel(
+                ownerId = "close-owner",
+                panelState = panelState,
+                dragSession = FloatingPanelDragSession(),
+            )
+        panel.configure(title = "Closable", draggable = true, onClose = {})
+        val body = FillNode("close-body")
+        panel.setBodyContent(body)
+        panel.node().render(ctx, 0, 0, 800, 600)
+        val input = TextInputNode(text = "typed", key = "close-input").applyParent(body)
+        FocusManager.requestFocus(input)
+        val closeRect = panel.closeRect() ?: error("close rect missing")
+
+        assertTrue(panel.handleMouseDown(closeRect.x + 1, closeRect.y + 1, MouseButton.LEFT), "close is consumed")
+
+        assertFalse(FocusManager.isFocused(input), "closing the panel must drop focus held inside it")
+    }
+
     private fun panelWithFocusableBody(): Pair<FloatingPanel, DOMNode> {
         val panelState = FloatingPanelState().apply { updateFromRect(Rect(30, 40, 240, 180)) }
         val panel =
