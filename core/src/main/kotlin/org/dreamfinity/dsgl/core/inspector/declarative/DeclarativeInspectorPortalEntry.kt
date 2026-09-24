@@ -115,6 +115,13 @@ internal class DeclarativeInspectorPortalEntry(
     override fun sync(frame: SystemPortalFrameContext) {
         state.active = inspectorController.active
         if (!state.active) {
+            // A window resize re-runs initGui, which deactivates the inspector and clears every override without
+            // clearing focus - so a session left open here would let a later Escape resurrect a wiped override.
+            // Abandon first, then blur: the blur's commit must find no session to write back. The blur itself is
+            // needed too - F12 does not clear focus, and a hidden field that kept it would start its next edit from
+            // the baseline of the one just abandoned.
+            scene.editSession.abandon()
+            FocusManager.blurFocusWithin(inspectorBuild.root)
             pickConsumedDown = false
             viewState.pickActive = false
             viewState.hoveredPath = null
@@ -131,6 +138,7 @@ internal class DeclarativeInspectorPortalEntry(
         if (layout.dragging) {
             applySplitterDrag(inspectorBuild.root, layout, frame.cursorX)
         }
+        abandonOrphanedEdit(scene, inspectorBuild.root)
         updateInspectedScene(scene, inspectorBuild, frame)
         scene.hookRuntime?.setProfilingEnabled(true)
         markDirtyWhileColorPickerOpen(inspectorController, inspectorBuild)
@@ -195,6 +203,9 @@ internal class DeclarativeInspectorPortalEntry(
         if (button == MouseButton.LEFT) {
             val splitter = hitTestSplitter(inspectorBuild.root, mouseX, mouseY)
             if (splitter != null) {
+                // Consumed here like the pick, so blur the same way: an edit left open would be reverted by the next
+                // Escape, although a press elsewhere is meant to keep it.
+                FocusManager.blurFocusWithin(inspectorBuild.root)
                 layout.beginDrag(splitter)
                 return true
             }
@@ -268,6 +279,19 @@ internal class DeclarativeInspectorPortalEntry(
         pendingScrollToSelection = true
         return true
     }
+}
+
+/**
+ * Drops an edit session whose field no longer holds focus.
+ *
+ * A normal blur closes the session itself, through the field's focus-loss handler. This catches the ways focus can
+ * leave without that event - being re-resolved onto another node by key, or its tree going away - so a stale session
+ * can never be cancelled or committed later from somewhere it does not belong.
+ */
+private fun abandonOrphanedEdit(scene: InspectorScene, inspectorRoot: DOMNode) {
+    if (!scene.editSession.isOpen) return
+    val focusedKey = FocusManager.focusedNodeWithin(inspectorRoot)?.key
+    if (!scene.editSession.isOpenFor(focusedKey)) scene.editSession.abandon()
 }
 
 /** A focused node that consumes arrow keys, Home/End and Enter itself, so the tree's shortcuts must yield to it. */

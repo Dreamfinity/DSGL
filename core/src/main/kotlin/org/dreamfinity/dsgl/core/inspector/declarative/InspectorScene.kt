@@ -7,4 +7,7 @@ internal class InspectorScene {
     var root: DOMNode? = null
     var layoutRevision: Long = 0L
     var hookRuntime: ComponentHookRuntime? = null
+
+    /** Entry-owned so an open edit survives the rebuilds that replace every field's handlers mid-edit. */
+    val editSession: InspectorEditSession = InspectorEditSession()
 }

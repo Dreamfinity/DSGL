@@ -177,6 +177,30 @@ open class SingleLineInputNode(
         }
     }
 
+    /** The text as of the last commit - the value at focus, moved on by each Enter or blur that committed. */
+    internal val committedText: String
+        get() = changeTracker.committedValue
+
+    /**
+     * Replaces the text programmatically and makes it the committed value, posting nothing.
+     *
+     * For rolling an edit back: no INPUT is posted for the replacement, and because nothing is left pending, the
+     * blur or Enter that follows posts no CHANGE for the text that was discarded. Goes through [applyText], so
+     * subclasses keep derived state in step - a number input's `value` follows the restored text.
+     *
+     * Never call this from a CHANGE handler: the change tracker re-baselines *after* its commit callback returns,
+     * which would overwrite the settled value with the one being rolled back.
+     */
+    internal fun settleText(value: String) {
+        applyText(value)
+        editState.caretIndex = text.length
+        editState.clearSelection()
+        editState.resetBlinkClock()
+        changeTracker.settle(currentEventValue())
+        persistState()
+        markRenderCommandsDirty()
+    }
+
     protected fun notifyUserValueChanged(previousValue: String) {
         val current = currentEventValue()
         if (!changeTracker.markInputChange(previousValue, current)) return

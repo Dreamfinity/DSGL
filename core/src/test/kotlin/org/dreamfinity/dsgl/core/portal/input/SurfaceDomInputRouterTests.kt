@@ -535,6 +535,25 @@ class SurfaceDomInputRouterTests {
     }
 
     @Test
+    fun `escape blurs a library input but keeps what was typed`() {
+        // Escape-cancels-the-edit is the inspector's contract, not the library's: a plain input keeps its text, as an
+        // HTML input does. The blur is DSGL's own Escape rule.
+        val (root, router) = createSurfaceRouter("esc-keep")
+        val input = TextInputNode(text = "abc", key = "esc-keep-input").apply { bounds = Rect(20, 20, 180, 24) }
+        input.applyParent(root)
+        assertTrue(router.handleMouseDown(24, 24, MouseButton.LEFT))
+        router.handleMouseUp(24, 24, MouseButton.LEFT)
+        router.handleKeyDown(KeyCodes.END, 0.toChar())
+        router.handleKeyDown(0, 'd')
+        assertEquals("abcd", input.text, "seed: the keystroke landed")
+
+        assertTrue(router.handleKeyDown(KeyCodes.ESCAPE, 0.toChar()))
+
+        assertFalse(FocusManager.isFocused(input), "escape still blurs")
+        assertEquals("abcd", input.text, "but a library input must not revert")
+    }
+
+    @Test
     fun `a node that cancels escape keeps focus`() {
         // The focused node keeps first refusal, matching the application-root behaviour this mirrors.
         val (root, router) = createSurfaceRouter("esc-cancel")

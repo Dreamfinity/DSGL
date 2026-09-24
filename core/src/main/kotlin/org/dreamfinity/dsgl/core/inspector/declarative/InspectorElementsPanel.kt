@@ -53,7 +53,7 @@ internal fun UiScope.inspectorElementsPanel(
                 inspectorTreePane(scene, rowContext)
             }
             splitter("dsgl-inspector-splitter-h")
-            inspectorDetailsColumn(selectedNode, layout, detailsTab, onOpenColorPicker)
+            inspectorDetailsColumn(selectedNode, layout, detailsTab, onOpenColorPicker, scene.editSession)
         }
         inspectorBreadcrumbs(scene, selectedPath, onSelect)
     }
@@ -72,6 +72,7 @@ private fun UiScope.inspectorDetailsColumn(
     layout: InspectorLayoutState,
     detailsTab: DetailsTabContext,
     onOpenColorPicker: (StyleProperty) -> Unit,
+    editSession: InspectorEditSession,
 ) {
     div({
         key = "dsgl-inspector-details"
@@ -94,7 +95,7 @@ private fun UiScope.inspectorDetailsColumn(
                 padding = 4.px
             }
         }) {
-            boxModelSection(selectedNode)
+            boxModelSection(selectedNode, editSession)
         }
         inspectorSubTabStrip(detailsTab)
         div({
@@ -232,7 +233,7 @@ private fun UiScope.inspectorTreeRow(
     }
 }
 
-private fun UiScope.boxModelSection(node: DOMNode?) {
+private fun UiScope.boxModelSection(node: DOMNode?, editSession: InspectorEditSession) {
     div({
         key = "dsgl-inspector-boxmodel"
         style = {
@@ -263,19 +264,19 @@ private fun UiScope.boxModelSection(node: DOMNode?) {
                     alignItems = AlignItems.Center
                 }
             }) {
-                boxModelDiagram(InspectorGeometrySupport.computeBoxes(node), node)
+                boxModelDiagram(InspectorGeometrySupport.computeBoxes(node), node, editSession)
             }
         }
     }
 }
 
-private fun UiScope.boxModelDiagram(boxes: InspectorNodeBoxes, node: DOMNode) {
+private fun UiScope.boxModelDiagram(boxes: InspectorNodeBoxes, node: DOMNode, editSession: InspectorEditSession) {
     boxLayer(
         name = "margin",
         sides = BoxSides(node.margin.top, node.margin.right, node.margin.bottom, node.margin.left),
         background = MARGIN_BG,
         keyPrefix = "margin",
-        edit = BoxModelEdit(node, StyleProperty.MARGIN, MARGIN_BG),
+        edit = BoxModelEdit(node, StyleProperty.MARGIN, MARGIN_BG, editSession),
         rootMinWidth = BOX_MODEL_MIN_WIDTH,
     ) {
         boxLayer(
@@ -283,14 +284,14 @@ private fun UiScope.boxModelDiagram(boxes: InspectorNodeBoxes, node: DOMNode) {
             sides = BoxSides(node.border.top, node.border.right, node.border.bottom, node.border.left),
             background = TRANSPARENT,
             keyPrefix = "border",
-            edit = BoxModelEdit(node, StyleProperty.BORDER_WIDTH, TRANSPARENT),
+            edit = BoxModelEdit(node, StyleProperty.BORDER_WIDTH, TRANSPARENT, editSession),
         ) {
             boxLayer(
                 name = "padding",
                 sides = BoxSides(node.padding.top, node.padding.right, node.padding.bottom, node.padding.left),
                 background = PADDING_BG,
                 keyPrefix = "padding",
-                edit = BoxModelEdit(node, StyleProperty.PADDING, PADDING_BG),
+                edit = BoxModelEdit(node, StyleProperty.PADDING, PADDING_BG, editSession),
             ) {
                 contentBox(boxes.content)
             }
@@ -420,22 +421,29 @@ private fun UiScope.sideSlot(
             flexShrink = 0f
         }
     }) {
-        editableSide(nodeKey, value, edit.background) { newValue -> applyBoxOverride(edit, side, newValue) }
+        editableSide(nodeKey, value, edit, side)
     }
 }
 
 private fun UiScope.editableSide(
     nodeKey: String,
     value: Int,
-    background: Int,
-    onApply: (Int) -> Unit,
+    edit: BoxModelEdit,
+    side: BoxSide,
 ) {
     val input =
         input(InputType.Number(value = value.toLong()), {
             key = nodeKey
-            onInput = { event -> (event.parsedValue as? Long)?.let { onApply(it.toInt()) } }
+            bindInspectorEdit(
+                session = edit.session,
+                fieldKey = nodeKey,
+                edit =
+                    InspectorValueEdit(edit.node, edit.property) { text ->
+                        text.toLongOrNull()?.let { boxOverrideLiteral(edit, side, it.toInt()) }
+                    },
+            )
             style = {
-                backgroundColor = background
+                backgroundColor = edit.background
                 color = NUMBER_COLOR
                 fontSize = NUMBER_FONT.px
             }
@@ -443,7 +451,8 @@ private fun UiScope.editableSide(
     (input as? SingleLineInputNode)?.minContentWidth = SIDE_INPUT_MIN_WIDTH
 }
 
-private fun applyBoxOverride(edit: BoxModelEdit, side: BoxSide, valuePx: Int) {
+/** The full shorthand for [edit]'s property with [side] set to [valuePx]; the session decides when to write it. */
+private fun boxOverrideLiteral(edit: BoxModelEdit, side: BoxSide, valuePx: Int): String {
     val node = edit.node
     val insets =
         when (edit.property) {
@@ -455,7 +464,7 @@ private fun applyBoxOverride(edit: BoxModelEdit, side: BoxSide, valuePx: Int) {
         }
     // Only margin allows negative values; padding and border-width are clamped to >= 0.
     val safeValue = if (edit.property == StyleProperty.MARGIN) valuePx else valuePx.coerceAtLeast(0)
-    StyleEngine.setInspectorOverrideLiteral(node, edit.property, spacingShorthandWith(insets, side, safeValue))
+    return spacingShorthandWith(insets, side, safeValue)
 }
 
 private fun UiScope.hintText(nodeKey: String, message: String) {
@@ -488,6 +497,7 @@ private class BoxModelEdit(
     val node: DOMNode,
     val property: StyleProperty,
     val background: Int,
+    val session: InspectorEditSession,
 )
 
 private const val COLLAPSED_GLYPH: String = "+"

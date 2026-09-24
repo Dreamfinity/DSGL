@@ -22,6 +22,31 @@ on screen to select it.
 Elements and Components are two different trees over the same UI, and they do not map one-to-one. A component may
 emit several DOM nodes, one, or none at all.
 
+## Editing values
+
+The numbers in the Elements tab's box model are editable: click one, type, and the element restyles as you type.
+Editing follows browser devtools, except that Enter keeps the field focused (the warning below explains why):
+
+| You do | What happens |
+| --- | --- |
+| Type | The value applies live, one keystroke at a time. |
+| **Escape** | Cancels the edit and leaves the field. The property goes back to exactly what it was before you started - if the element had no inspector edit on it, the one you made is removed rather than overwritten with the old number. |
+| **Enter** | Keeps the value. The field stays focused, so you can keep adjusting it. |
+| Click elsewhere | Keeps the value. |
+| Empty the field, then Enter or click elsewhere | Counts as a cancel: the previous value comes back. |
+
+While a field is focused it owns the keyboard: the arrow keys and Enter go to the field rather than moving the
+Elements tree selection. The tree navigates by keyboard only when nothing is being edited.
+
+These edits are **inspector overrides**. They restyle the running screen only and are never written to your
+stylesheets or code.
+
+!!! warning "Escape with nothing focused closes the screen"
+    Closing the screen - or anything that re-initialises it, such as resizing the game window - clears every
+    inspector override. Escape inside a field only leaves that field, but once nothing is focused - after that
+    Escape, or after clicking away - the next Escape reaches the screen and closes it. Finish an edit with **Enter**
+    to keep the value and stay protected.
+
 ## Reading the Components tree
 
 A row is one **component instance**. Its label is the function name, followed by how that instance is distinguished
