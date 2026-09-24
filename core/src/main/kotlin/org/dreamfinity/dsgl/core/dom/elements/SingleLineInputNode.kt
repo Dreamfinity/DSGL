@@ -35,6 +35,15 @@ open class SingleLineInputNode(
         private val persistedByKey: KeyedStateStore<PersistedState> = KeyedStateStore()
         private var activeSelectionDragIdentity: Any? = null
 
+        /**
+         * Width of the caret bar, and the column an auto-width input reserves past its text for it.
+         *
+         * The caret is painted inside the content clip at `contentX + width(text before caret)`, so a caret after the
+         * last glyph needs one column beyond the text. Sizing the box to the text alone puts that caret exactly on
+         * the clip's right edge, where it is drawn and discarded.
+         */
+        internal const val CARET_WIDTH: Int = 1
+
         fun clearActiveDrag() {
             activeSelectionDragIdentity = null
         }
@@ -184,7 +193,8 @@ open class SingleLineInputNode(
         lastMeasureText = { value -> measureText(ctx, value) }
         val display = if (text.isNotEmpty()) displayText() else placeholder
         val contentLimit = resolvedContentLimit(availableOuterWidth)
-        val naturalWidth = width ?: maxOf(measureText(ctx, display), minContentWidth)
+        // Reserved whether or not the input is focused, so the box does not jump by a column on focus and blur.
+        val naturalWidth = width ?: maxOf(measureText(ctx, display) + CARET_WIDTH, minContentWidth)
         val contentWidth = contentLimit?.let { minOf(it, naturalWidth) } ?: naturalWidth
         val contentHeight = height ?: lineHeight
         val totalWidth = contentWidth + padding.horizontal + border.horizontal
@@ -244,7 +254,7 @@ open class SingleLineInputNode(
         if (!showPlaceholder && focused && !styleDisabled && editState.isCaretVisible(caretBlinkPeriodMs)) {
             val caretBaseText = drawText.substring(0, editState.caretIndex.coerceIn(0, drawText.length))
             val caretX = innerX + measureText(ctx, caretBaseText)
-            out.add(RenderCommand.DrawRect(caretX, textY, 1, lineHeight, textColor))
+            out.add(RenderCommand.DrawRect(caretX, textY, CARET_WIDTH, lineHeight, textColor))
         }
 
         if (innerWidth > 0 && innerHeight > 0) {
