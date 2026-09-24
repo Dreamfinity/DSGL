@@ -54,6 +54,21 @@ class DomTreeFocusRetentionTests {
     }
 
     @Test
+    fun `focus survives a reconcile that replaces the root object itself`() {
+        // `canReuse` compares key and class, so a different root key replaces the whole tree. Focus must follow,
+        // and the guard cannot be asked about the new root alone: a replaced node's parent chain still reaches the
+        // *old* root, so checking only the new one skips exactly the case retention exists for.
+        val tree = DomTree(rootWithInput(text = "before"))
+        FocusManager.requestFocus(findInput(tree))
+
+        val replacementRoot = ContainerNode(stackLayout = false, key = "root-replaced")
+        val replacement = TextInputNode(text = "after", key = "input").applyParent(replacementRoot)
+        tree.reconcileWith(DomTree(replacementRoot))
+
+        assertSame(replacement, FocusManager.focusedNode(), "focus must follow into the replacement root")
+    }
+
+    @Test
     fun `reconciling one tree leaves focus held by another tree alone`() {
         // The guard. Without it every inspector rebuild would blur whatever the player is typing into, because
         // retainFocus clears focus it cannot find in the root it is given.

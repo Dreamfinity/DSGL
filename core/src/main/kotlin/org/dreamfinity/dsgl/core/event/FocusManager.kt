@@ -68,7 +68,18 @@ object FocusManager {
      * does not hijack the `lastRoot` that [requestFocusByKey] falls back on.
      */
     fun retainFocusWithin(root: DOMNode) {
-        if (focusedNodeWithin(root) == null) return
+        retainFocusWithin(root, previousRoot = root)
+    }
+
+    /**
+     * Same, for a reconcile that may have **replaced the root object itself**.
+     *
+     * The guard asks whether focus belongs to the tree being reconciled, and after a root replacement the focused
+     * node's parent chain still reaches the *old* root - so checking only [root] would skip exactly the case
+     * retention exists for and leave focus dangling on a detached node.
+     */
+    fun retainFocusWithin(root: DOMNode, previousRoot: DOMNode) {
+        if (focusedNodeWithin(root) == null && focusedNodeWithin(previousRoot) == null) return
         retainFocus(root, updateRootReference = false)
     }
 
@@ -123,7 +134,23 @@ object FocusManager {
     }
 
     /**
+     * Publishes the root that the no-root [requestFocusByKey] and [requestFocusFirstInSubtree] overloads search.
+     *
+     * Split out of [retainFocus] so a caller can keep the fallback root current without also running retention -
+     * `DsglScreenHost` must stamp on every application rebuild, but must *not* retain focus that belongs to another
+     * domain surface. Kept as the single writer of that reference.
+     */
+    fun setFallbackFocusRoot(root: DOMNode) {
+        lastRoot = root
+    }
+
+    /**
      * Retains focus across rebuilds using node key or path.
+     *
+     * **Unscoped, and destructive when it misses.** It clears focus it cannot find, and on a keyless node it falls
+     * back to a positional path - so calling it with a root that does not own the focused node can move focus onto
+     * an unrelated node in that tree. Prefer [retainFocusWithin], which guards on ownership; this overload exists
+     * for the rebuild-into-a-freshly-built-tree case, where the focused node is re-found by key across root objects.
      */
     fun retainFocus(root: DOMNode) {
         retainFocus(root, updateRootReference = true)
@@ -131,7 +158,7 @@ object FocusManager {
 
     fun retainFocus(root: DOMNode, updateRootReference: Boolean) {
         if (updateRootReference) {
-            lastRoot = root
+            setFallbackFocusRoot(root)
         }
         val currentKey = focusedKey
         val currentPath = focusedPath
@@ -145,7 +172,7 @@ object FocusManager {
             focusCandidate = findByKey(root, currentKey)
         }
         if (focusCandidate == null && currentPath != null) {
-            focusCandidate = findByPath(root, currentPath)
+            focusCandidate = findByRebasedPath(root, currentPath)
         }
 
         if (focusCandidate != null && focusCandidate.focusable) {
@@ -207,6 +234,25 @@ object FocusManager {
         }
         indices.reverse()
         return indices.toIntArray()
+    }
+
+    /**
+     * Resolves a path recorded by [buildPath] against [root], which may itself be mounted inside a larger tree.
+     *
+     * [buildPath] can only measure from the absolute root, because that is the whole chain available when focus is
+     * taken. Retention, though, is handed whatever root a surface owns - the absolute root for the application tree,
+     * but a mounted subtree for every portal-hosted one, where the hook root sits under the panel and portal roots.
+     * Indexing an absolute path straight from such a subtree reads the wrong children, so [root]'s own prefix is
+     * stripped first. A path that does not carry that prefix was measured in a different tree and resolves to
+     * nothing here rather than to an unrelated node.
+     */
+    private fun findByRebasedPath(root: DOMNode, path: IntArray): DOMNode? {
+        val rootPath = buildPath(root)
+        if (path.size < rootPath.size) return null
+        for (depth in rootPath.indices) {
+            if (path[depth] != rootPath[depth]) return null
+        }
+        return findByPath(root, path.copyOfRange(rootPath.size, path.size))
     }
 
     private fun findByPath(root: DOMNode, path: IntArray): DOMNode? {

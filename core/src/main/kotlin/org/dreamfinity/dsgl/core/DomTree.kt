@@ -188,6 +188,7 @@ class DomTree(
      * Reuses compatible nodes and returns detached subtrees for cleanup.
      */
     fun reconcileWith(next: DomTree): DomReconcileResult {
+        val previousRoot = root
         val result = DomReconciler.reconcile(root, next.root)
         cleanupDiscardedTemplateListeners(templateRoot = next.root, retainedRoot = result.root)
         root = result.root
@@ -197,7 +198,7 @@ class DomTree(
         // Reconciliation is what invalidates node identity, so focus is re-resolved here rather than by each
         // caller - the application root, the per-domain hook builds and the modal portal all reconcile through
         // this one function, and so will any future domain.
-        FocusManager.retainFocusWithin(root)
+        FocusManager.retainFocusWithin(root, previousRoot = previousRoot)
         return result
     }
 

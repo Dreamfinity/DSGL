@@ -820,7 +820,11 @@ abstract class DsglScreenHost(
             needsRender = false
             needsLayout = true
             domTree?.root?.let { root ->
-                FocusManager.retainFocus(root)
+                // Stamp unconditionally, retain only what this tree owns. The reconcile above already re-resolved
+                // focus for the application tree; an unguarded retain here would additionally search a foreign
+                // surface's focus by position and could move it onto an application node.
+                FocusManager.setFallbackFocusRoot(root)
+                FocusManager.retainFocusWithin(root)
                 restoreDragCapture(root)
                 DndRuntime.engine.rebindAfterReconcile(root)
             }

@@ -220,6 +220,19 @@ a domain through its mounted DOM tree, and key-down/key-up dispatch selects a do
 that focused node. Bubbling then stays inside that node's physical DOM tree. Screen/global shortcuts such as debug
 toggles and style reloads remain explicit screen-host dispatcher behavior.
 
+Focus is dropped and re-resolved by rules that belong to the library, not to any one domain. A node loses focus when a
+press resolves to no focusable ancestor, when a press inside its surface resolves to no node at all, when Escape
+reaches that surface without the focused node cancelling it, and when a floating panel's own chrome consumes a press
+to start a move or resize. The last three are surface-scoped: a press or a panel drag only blurs focus that belongs to
+the surface it happened in, so one panel's chrome cannot blur an editor somewhere else.
+
+Retention is part of finishing a reconcile, because reconciliation is what invalidates node identity.
+`DomTree.reconcileWith` re-resolves focus for the tree it just reconciled — by node key first, then by recorded
+position — so focus follows a node that was replaced and is cleared when that node is gone from the next template. It
+is scoped to the tree that owns focus: a surface reconciling its own tree never disturbs an editor on another one, and
+a path recorded in one tree is not resolved against a different one. **Give focusable nodes stable keys.** Key-based
+retention is exact; the positional fallback is only as stable as the surrounding child indices.
+
 Select popup ownership is scope-aware: application-owned selects route through the application portal service, and
 system-owned selects route through the system portal service. The select popup is mounted as a portal entry with a real
 portal DOM node. Pointer and wheel input for the popup routes through that portal DOM tree first; outside pointer
