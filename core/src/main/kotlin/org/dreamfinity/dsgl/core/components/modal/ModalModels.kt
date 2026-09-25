@@ -13,6 +13,12 @@ enum class ModalSize {
     Lg,
 }
 
+/**
+ * One modal in a [modalPortal] stack.
+ *
+ * @property key identifies the modal: its DOM keys, its component (`modal[<key>]`) and the state of the hooks its
+ * [content] calls. Must be unique among a portal's open modals.
+ */
 data class ModalSpec(
     val key: String,
     val backdrop: BackdropMode = BackdropMode.True,

@@ -316,9 +316,14 @@ fun UiScope.modalSample() {
 }
 ```
 
-Caveat:
+Caveats:
 
 - modal focus restore/trap/topmost handling is portal-session-managed and tested (`ModalPortalSessionStoreTests`).
+- `ModalSpec.key` must be unique among a portal's open modals; `modalPortal` throws `IllegalArgumentException` on a
+  duplicate.
+- each open modal is its own component, `modal[<ModalSpec.key>]` under `modalPortal[<key>]`: the hooks its content
+  calls keep their state per modal (see [Hooks inside modals](hooks.md#hooks-inside-modals)), and the inspector's
+  Components tab lists it.
 
 ### Context menu helpers
 

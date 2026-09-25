@@ -36,6 +36,20 @@ These rules are enforced by `ComponentHookRuntime` and tests:
 - Hook state/effects are dropped when that component subtree disappears from the DOM tree and reinitialized on
   reappearance
 
+### Hooks inside modals
+
+Each open modal of a `modalPortal` is its own component, `modal[<ModalSpec.key>]`, so the hooks its content calls
+belong to that modal:
+
+- two open modals can use the same hook names - their state is separate;
+- a modal keeps its state when a modal below it closes, or another one opens above it;
+- a modal's state resets when it closes, like any component that stops rendering;
+- `ModalSpec.key` must be unique among a portal's open modals - a duplicate throws `IllegalArgumentException`.
+
+The portal's own content - the block passed to `modalPortal` - is not part of any modal: its hooks resolve exactly as
+they would without the modals. And a modal's identity does not depend on that content - whether it calls hooks on a
+given render does not move the modal or reset its state.
+
 ### Hooks that require delegated `by` usage
 
 These are storage-backed and must be bound with delegated syntax:

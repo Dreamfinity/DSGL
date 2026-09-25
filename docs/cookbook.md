@@ -32,18 +32,21 @@ private fun UiScope.modalStackRecipe() {
     modalPortal(modals = modals, key = "recipe.modal.portal") {
         button("Open modal", {
             onMouseClick = {
-                modals = modals + ModalSpec(
-                    key = "recipe.modal.basic",
-                    onHide = { removeModal("recipe.modal.basic") }
-                ) { scope ->
-                    modalHeader(closeButton = true, onHide = scope.dismiss) {
-                        modalTitle("Recipe modal")
-                    }
-                    modalBody {
-                        text("Modal content")
-                    }
-                    modalFooter {
-                        button("Close", { onMouseClick = { scope.dismiss?.invoke() } })
+                // A modal key must be unique among the open modals: skip a push that would duplicate one.
+                if (modals.none { it.key == "recipe.modal.basic" }) {
+                    modals = modals + ModalSpec(
+                        key = "recipe.modal.basic",
+                        onHide = { removeModal("recipe.modal.basic") }
+                    ) { scope ->
+                        modalHeader(closeButton = true, onHide = scope.dismiss) {
+                            modalTitle("Recipe modal")
+                        }
+                        modalBody {
+                            text("Modal content")
+                        }
+                        modalFooter {
+                            button("Close", { onMouseClick = { scope.dismiss?.invoke() } })
+                        }
                     }
                 }
             }
@@ -56,6 +59,8 @@ Why this pattern:
 
 - modal visibility is explicit in state
 - stacking order is deterministic
+- each modal's key identifies it - its DOM, its component and its hook state - so keys must be unique among the open
+  modals
 - lifecycle (`onHide`) stays close to modal declaration
 
 ![img](images/cookbook-modal-stack.png)

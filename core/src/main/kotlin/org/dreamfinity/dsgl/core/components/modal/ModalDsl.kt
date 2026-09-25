@@ -14,7 +14,17 @@ import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.JustifyContent
 
+/**
+ * Renders [content] in place and opens every spec in [modals] as a modal, the last one on top, mounted in the
+ * application portal above the page.
+ *
+ * Each open modal is its own component, `modal[<ModalSpec.key>]`, grouped under `modalPortal[<key>]`. It owns its
+ * backdrop, dialog and content, and the hooks its content calls keep their state per modal: two modals may use the
+ * same hook names, and a modal keeps its state when one below it closes. The state resets when the modal closes.
+ * [ModalSpec.key] must therefore be unique among the open modals; a duplicate throws [IllegalArgumentException].
+ */
 fun UiScope.modalPortal(modals: List<ModalSpec>, key: String = "modal.portal", content: UiScope.() -> Unit) {
+    requireUniqueModalKeys(modals, key)
     ModalPortalSessionStore.onBuild(key, modals)
     val hostNode = mount(ModalPortalAnchorNode(key))
     hostNode.onKeyDown = { event ->
@@ -49,13 +59,35 @@ fun UiScope.modalPortal(modals: List<ModalSpec>, key: String = "modal.portal", c
     buildModalLayers(portalScope, modals, key)
 }
 
+private fun requireUniqueModalKeys(modals: List<ModalSpec>, portalKey: String) {
+    if (modals.size < 2) return
+    val seen = HashSet<String>(modals.size)
+    val duplicates =
+        modals
+            .map { it.key }
+            .filterNot(seen::add)
+            .distinct()
+    require(duplicates.isEmpty()) {
+        "Modal portal '$portalKey' has more than one open modal keyed ${duplicates.joinToString { "'$it'" }}; " +
+            "ModalSpec.key must be unique among a portal's open modals."
+    }
+}
+
 private fun buildModalLayers(hostScope: UiScope, modals: List<ModalSpec>, modalKey: String) {
-    modals.forEachIndexed { index, spec ->
-        hostScope.modalLayer(
-            spec = spec,
-            modalKey = modalKey,
-            isTopMost = index == modals.lastIndex,
-        )
+    if (modals.isNotEmpty()) {
+        // A frame for the portal and one per open modal, so each modal is its own component: it owns its layer, dialog
+        // and content, and the hooks its content calls. The portal's own content was built before this, unwrapped.
+        hostScope.libraryComponent(MODAL_PORTAL_COMPONENT, modalKey) {
+            modals.forEachIndexed { index, spec ->
+                hostScope.libraryComponent(MODAL_COMPONENT, spec.key) {
+                    hostScope.modalLayer(
+                        spec = spec,
+                        modalKey = modalKey,
+                        isTopMost = index == modals.lastIndex,
+                    )
+                }
+            }
+        }
     }
 
     hostScope.div({
@@ -106,6 +138,10 @@ private fun ModalSpec.backdropColor(): Int =
         BackdropMode.False -> 0x00000000
     }
 
+/**
+ * The dialog of [spec], with its content. Used on its own, it opens no component frame: only [modalPortal] makes a
+ * modal its own component.
+ */
 fun UiScope.modalFrame(
     spec: ModalSpec,
     dialogKey: String = "modal.dialog.${spec.key}",
@@ -331,3 +367,6 @@ fun promptModal(
             })
         }
     }
+
+private const val MODAL_PORTAL_COMPONENT: String = "modalPortal"
+private const val MODAL_COMPONENT: String = "modal"

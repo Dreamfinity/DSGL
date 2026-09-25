@@ -34,25 +34,29 @@ private fun UiScope.modalStackRecipe() {
     modalPortal(modals = modals, key = "recipe.modal.host") {
         button("Open modal", {
             onMouseClick = {
-                modals +=
-                    ModalSpec(
-                        key = "recipe.modal.basic",
-                        onHide = { removeModal("recipe.modal.basic") },
-                    ) { scope ->
-                        modalHeader(closeButton = true, onHide = scope.dismiss) {
-                            modalTitle("Recipe modal")
+                // A modal key must be unique among the open modals, so a second press before the first one lands is
+                // ignored rather than pushing a duplicate.
+                if (modals.none { it.key == "recipe.modal.basic" }) {
+                    modals +=
+                        ModalSpec(
+                            key = "recipe.modal.basic",
+                            onHide = { removeModal("recipe.modal.basic") },
+                        ) { scope ->
+                            modalHeader(closeButton = true, onHide = scope.dismiss) {
+                                modalTitle("Recipe modal")
+                            }
+                            modalBody {
+                                text("Modal content")
+                                button("Open another modal", {
+                                    onMouseClick = {
+                                    }
+                                })
+                            }
+                            modalFooter {
+                                button("Close", { onMouseClick = { scope.dismiss?.invoke() } })
+                            }
                         }
-                        modalBody {
-                            text("Modal content")
-                            button("Open another modal", {
-                                onMouseClick = {
-                                }
-                            })
-                        }
-                        modalFooter {
-                            button("Close", { onMouseClick = { scope.dismiss?.invoke() } })
-                        }
-                    }
+                }
             }
         })
     }

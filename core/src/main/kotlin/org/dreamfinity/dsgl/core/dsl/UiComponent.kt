@@ -30,6 +30,22 @@ fun UiScope.leaveComponent() {
 }
 
 /**
+ * Runs [block] inside a component frame opened by DSGL's own code. The frame is parented at the nearest real component
+ * - the closest [UiComponent] or explicit frame, or the root - never at an inferred frame, so its identity does not
+ * depend on whether code rendered just before it happened to call a hook. [key] is always explicit, so a pending [key]
+ * block never applies to it. Owner-less `ui {}` trees just run [block].
+ */
+internal inline fun <T> UiScope.libraryComponent(name: String, key: Any, block: () -> T): T {
+    val runtime = hookOwner?.hookRuntime() ?: return block()
+    runtime.enterLibraryComponentInstance(name, key)
+    return try {
+        block()
+    } finally {
+        runtime.leaveLibraryComponentInstance()
+    }
+}
+
+/**
  * Gives every [UiComponent] called directly inside [block] the sibling identity [key] — the DSGL equivalent of
  * React's `key={…}` / Compose's `key(id) { … }`:
  *

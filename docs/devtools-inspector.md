@@ -72,6 +72,24 @@ from its same-named siblings:
 Framework rows appear too: each drag-and-drop hook opens its own component frame keyed by the node key you passed it,
 which is why `useDraggable[...]` and `useDroppable[...]` show up as children of the component that called them.
 
+Open modals get rows of their own. While a `modalPortal` has any modal open, a `modalPortal[<portal key>]` row appears
+under the nearest component that called it - the `@UiComponent` above the call, or `root` - after the rows of the
+portal's own content, holding one
+`modal[<ModalSpec.key>]` row per open modal, topmost last. In the demo the whole page is that content:
+
+```text
+- root
+    modalsSection
+    renderEventInspectorPanel
+    renderChecklistPanel
+  - modalPortal[showcase.modalPortal]
+      modal[modal.flow.1]
+      modal[modal.flow.2]
+```
+
+A modal's row owns its backdrop, dialog and content, and the hooks its content calls (see
+[Hooks inside modals](hooks.md#hooks-inside-modals)). Rows appear and disappear as modals open and close.
+
 Selecting a component highlights the DOM node it owns and can reveal it in the Elements tab.
 
 ### Row order
@@ -83,9 +101,9 @@ Two cases where the order cannot mirror the screen exactly, by construction:
 
 - a component that emits no DOM at all - the drag-and-drop hook frames above - has no position on screen, and is
   listed next to the component that entered it;
-- a component rendered into a portal (a modal's contents, for example) has its nodes under `[application-portal]`,
-  not under the application root. "Reveal in Elements" still finds them there. The component that calls
-  `modalPortal` also owns the modal's full-screen backdrop, so its highlight covers the whole screen.
+- a component rendered into a portal - a modal, or a component inside one - has its nodes under
+  `[application-portal]`, not under the application root. "Reveal in Elements" still finds them there. A modal's row owns its full-screen backdrop, so its highlight
+  covers the whole screen and Reveal selects that backdrop; the dialog is its child.
 
 ## Declaring a component
 

@@ -499,6 +499,10 @@ internal class ComponentHookRuntime {
     // the frame that was current when the block started. Explicit `withComponentInstance` frames never read it.
     private var pendingComponentKey: Any? = null
     private var pendingComponentKeyDepth: Int = -1
+
+    // Inferred frames lifted off the stack while a library frame is open, one entry per open library frame, restored
+    // as the same objects when it closes. See [enterLibraryComponentInstance].
+    private val liftedInferredFrames: ArrayDeque<List<ComponentFrame>> = ArrayDeque()
     private val pendingStorageHookBindings: MutableList<StorageHookBindingToken> = arrayListOf()
     private val renderEffectRegistrations: MutableMap<EffectRegistrationKey, EffectRenderRegistration> = linkedMapOf()
 
@@ -536,6 +540,7 @@ internal class ComponentHookRuntime {
         componentStack.clear()
         pendingComponentKey = null
         pendingComponentKeyDepth = -1
+        liftedInferredFrames.clear()
         pendingStorageHookBindings.clear()
         renderEffectRegistrations.clear()
         componentEntryCounterThisRender = 0
@@ -650,6 +655,7 @@ internal class ComponentHookRuntime {
         contextsByComponent.clear()
         enteredComponentIdsThisRender.clear()
         componentStack.clear()
+        liftedInferredFrames.clear()
         pendingStorageHookBindings.clear()
         renderEffectRegistrations.clear()
     }
@@ -724,6 +730,35 @@ internal class ComponentHookRuntime {
     fun enterGeneratedComponentInstance(componentName: String, key: Any?) {
         discardStaleInferredFrames()
         enterComponentInstance(componentName, key ?: pendingComponentKeyForNextFrame())
+    }
+
+    /**
+     * Opens a component frame for DSGL's own code, parented at the nearest real component - the deepest explicit or
+     * root frame - instead of at whatever inferred frames are on the stack.
+     *
+     * Inferred frames are pushed lazily, only when a hook resolves, so parenting under one would make this frame's
+     * identity - and the hook state under it - depend on whether code that ran just before happened to call a hook.
+     * The inferred frames above the base are lifted off for the frame's lifetime and put back, as the same objects,
+     * by [leaveLibraryComponentInstance], so the caller's own inferred identity is untouched.
+     */
+    fun enterLibraryComponentInstance(componentName: String, key: Any) {
+        ensureActiveRender()
+        val baseIndex = findDeepestNonInferredFrameIndex()
+        val lifted = ArrayList<ComponentFrame>(componentStack.size - baseIndex - 1)
+        while (componentStack.size > baseIndex + 1) {
+            lifted.add(0, componentStack.removeLast())
+        }
+        liftedInferredFrames.addLast(lifted)
+        enterComponentInstance(componentName, key)
+    }
+
+    /** Closes the frame opened by [enterLibraryComponentInstance] and puts back the inferred frames it lifted. */
+    fun leaveLibraryComponentInstance() {
+        leaveComponentInstance()
+        val lifted =
+            liftedInferredFrames.pollLast()
+                ?: throw HookUsageException("Cannot leave a library component frame that was never entered.")
+        componentStack.addAll(lifted)
     }
 
     private fun pendingComponentKeyForNextFrame(): Any? =
@@ -1046,6 +1081,7 @@ internal class ComponentHookRuntime {
         componentStack.clear()
         pendingComponentKey = null
         pendingComponentKeyDepth = -1
+        liftedInferredFrames.clear()
         pendingStorageHookBindings.clear()
         renderEffectRegistrations.clear()
         renderActive = false
