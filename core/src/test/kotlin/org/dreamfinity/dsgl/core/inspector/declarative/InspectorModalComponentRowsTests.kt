@@ -57,16 +57,9 @@ class InspectorModalComponentRowsTests {
     @AfterTest
     fun cleanup() {
         FocusManager.clearFocus()
-        // The modal root carries the portal's key handler; it has to be cleared before the refs, whose detach forgets
-        // the portal and with it the only way to reach that root.
         EventBus.run {
-            ModalPortalSessionStore
-                .portalSnapshots()
-                .filter { it.portalKey == PORTAL }
-                .forEach { it.root.clearListenersDeep() }
             tree.clearRefs()
             tree.root.clearListenersDeep()
-            portalRoot().clearListenersDeep()
         }
         portalHost.clearRefs()
         ModalPortalSessionStore.forgetPortal(PORTAL)

@@ -41,19 +41,11 @@ class ModalPortalComponentFrameTests {
     @AfterTest
     fun cleanup() {
         FocusManager.clearFocus()
-        // A portal's modal root carries the portal's key handler too, and forgetting the portal does not unregister
-        // it. Left behind with a modal open, it cancels a later suite's Escape. Cleared first: detaching the trees'
-        // refs forgets the portal, and with it the only way to reach that root.
         EventBus.run {
-            ModalPortalSessionStore
-                .portalSnapshots()
-                .filter { it.portalKey == PORTAL || it.portalKey == OTHER_PORTAL }
-                .forEach { it.root.clearListenersDeep() }
             trees.forEach { tree ->
                 tree.clearRefs()
                 tree.root.clearListenersDeep()
             }
-            portalHosts.forEach { host -> host.inspectableRoot?.clearListenersDeep() }
         }
         portalHosts.forEach { it.clearRefs() }
         ModalPortalSessionStore.forgetPortal(PORTAL)

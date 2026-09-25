@@ -135,9 +135,14 @@ internal object ModalPortalSessionStore {
     }
 
     fun forgetPortal(portalKey: String) {
-        portalTemplates.remove(portalKey)
+        val template = portalTemplates.remove(portalKey)
         portalHostRefs.remove(portalKey)
         states.remove(portalKey)
+        // Nothing else will unregister a dropped template's handlers, and EventBus never frees a node on its own. A
+        // mounted template is the live modal root instead: the controller clears it when it unregisters the entry.
+        if (template != null && template.parent == null) {
+            clearTemplateOwnedListeners(template)
+        }
     }
 
     fun dialogKey(portalKey: String, modalKey: String): String = "$portalKey.modal.$modalKey.dialog"
