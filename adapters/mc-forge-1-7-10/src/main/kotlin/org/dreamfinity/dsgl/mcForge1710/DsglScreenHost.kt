@@ -28,6 +28,7 @@ import org.dreamfinity.dsgl.core.input.ClipboardBridge
 import org.dreamfinity.dsgl.core.inspector.*
 import org.dreamfinity.dsgl.core.portal.ApplicationPortalHost
 import org.dreamfinity.dsgl.core.portal.DomainSurfaceHost
+import org.dreamfinity.dsgl.core.portal.InspectedSurfaceRoot
 import org.dreamfinity.dsgl.core.portal.ScreenDomainId
 import org.dreamfinity.dsgl.core.portal.ScreenDomainSurface
 import org.dreamfinity.dsgl.core.portal.ScreenDomainSurfaces
@@ -115,6 +116,10 @@ abstract class DsglScreenHost(
     private val debugDomainRootHost: DebugDomainRootHost = DebugDomainRootHost()
     private val debugDomainPortalHost: DebugDomainPortalHost = DebugDomainPortalHost()
     private val domainOrchestrator: ScreenDomainSurfaceOrchestrator = ScreenDomainSurfaceOrchestrator()
+
+    /** Every surface host, for the one question asked of all of them uniformly: what may the inspector browse. */
+    private val surfaceHosts: List<DomainSurfaceHost> =
+        listOf(applicationPortalHost, systemPortalHost, debugDomainRootHost, debugDomainPortalHost)
     private val colorSamplerOwnershipRouter: ActiveColorSamplerOwnershipRouter = ActiveColorSamplerOwnershipRouter()
     private var activeColorSamplerOwner: ActiveColorSamplerOwner = ActiveColorSamplerOwner.None
     private var activeInlineColorSamplerNode: ColorPickerInlineNode? = null
@@ -463,14 +468,7 @@ abstract class DsglScreenHost(
         dsglMouseY: Int,
         systemPortalRenderEnabled: Boolean,
     ): List<RenderCommand> {
-        systemPortalHost.syncFrame(
-            inspectedRoot = tree.root,
-            inspectedLayoutRevision = layoutRevision,
-            inspectedHookOwner = window,
-            cursorX = dsglMouseX,
-            cursorY = dsglMouseY,
-            inspectorPointerCaptured = inspectorPointerCaptured,
-        )
+        syncSystemPortalFrame(tree, dsglMouseX, dsglMouseY)
         if (!systemPortalRenderEnabled) {
             return emptyList()
         }
@@ -1047,16 +1045,44 @@ abstract class DsglScreenHost(
         runSurfaceInputFrame(systemPortalHost)
         runSurfaceInputFrame(debugDomainRootHost)
         runSurfaceInputFrame(debugDomainPortalHost)
+        syncSystemPortalFrame(tree, inputEvent.mouseX, inputEvent.mouseY)
+        refreshActiveColorSamplerOwner(tree.root)
+    }
+
+    /**
+     * Hands the System portal - and through it the inspector - the frame, from both the draw and the input path.
+     *
+     * The two paths must pass the same surfaces: the input path re-syncs just before dispatching a press, so a call
+     * that left them out would clear them right before every inspector pick.
+     */
+    private fun syncSystemPortalFrame(tree: DomTree, cursorX: Int, cursorY: Int) {
         systemPortalHost.syncFrame(
             inspectedRoot = tree.root,
             inspectedLayoutRevision = layoutRevision,
             inspectedHookOwner = window,
-            cursorX = inputEvent.mouseX,
-            cursorY = inputEvent.mouseY,
+            cursorX = cursorX,
+            cursorY = cursorY,
             inspectorPointerCaptured = inspectorPointerCaptured,
+            inspectedSurfaces = inspectedSurfaces(),
         )
-        refreshActiveColorSamplerOwner(tree.root)
     }
+
+    /**
+     * The surfaces besides the application root whose DOM the inspector may browse.
+     *
+     * A surface counts only while it is render- or input-enabled, because that is when it is laid out - otherwise its
+     * node bounds would be stale for highlighting and picking.
+     */
+    internal fun inspectedSurfaces(): List<InspectedSurfaceRoot> =
+        buildList {
+            for (host in surfaceHosts) {
+                val enabled =
+                    DomainSurfaceDebugState.isRenderEnabled(host.surface) ||
+                        DomainSurfaceDebugState.isInputEnabled(host.surface)
+                val root = host.inspectableRoot
+                if (enabled && root != null) add(InspectedSurfaceRoot(host.surface, root))
+            }
+        }
 
     private fun runSurfaceInputFrame(host: DomainSurfaceHost) {
         host.onInputFrame(lastWidth, lastHeight)

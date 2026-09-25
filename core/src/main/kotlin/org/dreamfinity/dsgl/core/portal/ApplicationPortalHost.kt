@@ -27,6 +27,10 @@ class ApplicationPortalHost(
     override val surface: ScreenDomainSurface = ScreenDomainSurfaces.ApplicationPortal
 
     internal val rootNode: ApplicationPortalRootNode = ApplicationPortalRootNode()
+
+    /** Open modals are reparented under this root, so this is where devtools find them. */
+    override val inspectableRoot: DOMNode
+        get() = rootNode
     private val tree: DomTree =
         DomTree(
             root = rootNode,

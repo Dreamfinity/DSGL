@@ -4,7 +4,6 @@ import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.dsl.text
-import org.dreamfinity.dsgl.core.inspector.InspectorPresentationSupport
 import org.dreamfinity.dsgl.core.style.AlignItems
 import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
@@ -12,7 +11,7 @@ import org.dreamfinity.dsgl.core.style.Overflow
 import org.dreamfinity.dsgl.core.style.TextWrap
 
 internal fun UiScope.inspectorBreadcrumbs(scene: InspectorScene, selectedPath: String?, onSelect: (String) -> Unit) {
-    val root = scene.root
+    val trees = scene.trees()
     div({
         key = "dsgl-inspector-breadcrumbs"
         style = {
@@ -27,7 +26,7 @@ internal fun UiScope.inspectorBreadcrumbs(scene: InspectorScene, selectedPath: S
             overflowX = Overflow.Auto
         }
     }) {
-        if (root == null || selectedPath == null) {
+        if (trees.isEmpty() || selectedPath == null) {
             text(CRUMB_EMPTY, {
                 key = "dsgl-inspector-breadcrumb-empty"
                 style = {
@@ -38,7 +37,7 @@ internal fun UiScope.inspectorBreadcrumbs(scene: InspectorScene, selectedPath: S
             })
         } else {
             breadcrumbPaths(selectedPath).forEachIndexed { index, path ->
-                val node = resolveNodeByPath(root, path) ?: return@forEachIndexed
+                val node = resolveInspectedPath(trees, path) ?: return@forEachIndexed
                 if (index > 0) {
                     text(CRUMB_SEPARATOR, {
                         key = "crumb-sep:$path"
@@ -65,7 +64,7 @@ private fun UiScope.crumb(path: String, node: DOMNode, onSelect: (String) -> Uni
             padding(CRUMB_ITEM_PAD_H.px, CRUMB_ITEM_PAD_V.px)
         }
     }) {
-        text(InspectorPresentationSupport.nodeLabel(node), {
+        text(inspectorRowLabel(path, node), {
             key = "crumb-text:$path"
             style = {
                 color = CRUMB_TEXT_COLOR
@@ -76,13 +75,15 @@ private fun UiScope.crumb(path: String, node: DOMNode, onSelect: (String) -> Uni
     }
 }
 
+/** Every path from [selectedPath]'s surface root down to [selectedPath] itself. */
 internal fun breadcrumbPaths(selectedPath: String): List<String> {
+    val (rootPath, indexPath) = splitSurfacePath(selectedPath)
     val result = ArrayList<String>()
-    result.add("")
-    if (selectedPath.isNotEmpty()) {
-        var accumulated = ""
-        selectedPath.split('/').forEach { segment ->
-            accumulated = if (accumulated.isEmpty()) segment else "$accumulated/$segment"
+    result.add(rootPath)
+    if (indexPath.isNotEmpty()) {
+        var accumulated = rootPath
+        indexPath.split('/').forEach { segment ->
+            accumulated = childPath(accumulated, segment)
             result.add(accumulated)
         }
     }

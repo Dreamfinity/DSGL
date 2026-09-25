@@ -4,6 +4,7 @@ import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.hooks.HookOwner
+import org.dreamfinity.dsgl.core.portal.InspectedSurfaceRoot
 import org.dreamfinity.dsgl.core.portal.PortalDismissPolicy
 import org.dreamfinity.dsgl.core.portal.PortalEntry
 import org.dreamfinity.dsgl.core.portal.PortalEntryBounds
@@ -51,6 +52,8 @@ internal data class SystemPortalFrameContext(
     val cursorX: Int,
     val cursorY: Int,
     val inspectorPointerCaptured: Boolean,
+    /** Surfaces other than the application root that the inspector may browse; see `DomainSurfaceHost`. */
+    val inspectedSurfaces: List<InspectedSurfaceRoot> = emptyList(),
 )
 
 internal interface HookDrivenSystemPortalEntry {

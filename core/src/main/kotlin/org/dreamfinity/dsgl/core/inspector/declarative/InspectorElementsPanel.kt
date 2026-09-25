@@ -19,7 +19,7 @@ internal fun UiScope.inspectorElementsPanel(
     detailsTab: DetailsTabContext,
 ) {
     val rowContext = TreeRowContext(selectedPath, expandedPaths, onSelect, onToggle, onHover)
-    val selectedNode = scene.root?.let { resolveNodeByPath(it, selectedPath) }
+    val selectedNode = resolveInspectedPath(scene.trees(), selectedPath)
     div({
         key = "dsgl-inspector-elements"
         style = {
@@ -145,11 +145,11 @@ private fun UiScope.inspectorTreePane(scene: InspectorScene, context: TreeRowCon
             overflow = Overflow.Auto
         }
     }) {
-        val root = scene.root
-        if (root == null) {
+        val trees = scene.trees()
+        if (trees.isEmpty()) {
             hintText("dsgl-inspector-tree-empty", "No inspected tree.")
         } else {
-            visibleTreeRows(root, context.expandedPaths).forEach { row ->
+            inspectedTreeRows(trees, context.expandedPaths).forEach { row ->
                 inspectorTreeRow(row.node, row.path, row.depth, context)
             }
         }
@@ -221,7 +221,7 @@ private fun UiScope.inspectorTreeRow(
                 padding(ROW_PAD_H.px, ROW_PAD_V.px)
             }
         }) {
-            text(InspectorPresentationSupport.nodeLabel(node), {
+            text(inspectorRowLabel(path, node), {
                 key = "lbltxt:$path"
                 style = {
                     color = if (selected) SELECTED_TEXT_COLOR else ROW_TEXT_COLOR

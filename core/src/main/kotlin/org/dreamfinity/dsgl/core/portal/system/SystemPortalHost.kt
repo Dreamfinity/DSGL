@@ -20,6 +20,7 @@ import org.dreamfinity.dsgl.core.inspector.declarative.InspectorHighlightOverlay
 import org.dreamfinity.dsgl.core.inspector.declarative.InspectorViewState
 import org.dreamfinity.dsgl.core.portal.DomainPortalServices
 import org.dreamfinity.dsgl.core.portal.DomainSurfaceHost
+import org.dreamfinity.dsgl.core.portal.InspectedSurfaceRoot
 import org.dreamfinity.dsgl.core.portal.PortalFrameContext
 import org.dreamfinity.dsgl.core.portal.PortalHost
 import org.dreamfinity.dsgl.core.portal.ScreenDomainId
@@ -178,6 +179,7 @@ class SystemPortalHost(
         cursorX: Int,
         cursorY: Int,
         inspectorPointerCaptured: Boolean,
+        inspectedSurfaces: List<InspectedSurfaceRoot> = emptyList(),
     ) {
         frameContext =
             SystemPortalFrameContext(
@@ -187,6 +189,7 @@ class SystemPortalHost(
                 cursorX = cursorX,
                 cursorY = cursorY,
                 inspectorPointerCaptured = inspectorPointerCaptured,
+                inspectedSurfaces = inspectedSurfaces,
             )
         rootNode.setViewportBounds(knownViewportWidth, knownViewportHeight)
         entryRegistry.allEntries().forEach { entry ->

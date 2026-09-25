@@ -2,9 +2,30 @@ package org.dreamfinity.dsgl.core.inspector.declarative
 
 import org.dreamfinity.dsgl.core.dom.DOMNode
 
-internal fun visibleTreeRows(root: DOMNode, expandedPaths: Set<String>): List<VisibleTreeRow> {
+/**
+ * Separates a surface's root sentinel from the index path below it.
+ *
+ * A node path is `rootPath + indexPath`. The application root's `rootPath` is `""`, so its paths read exactly as they
+ * always have (`""`, `"0"`, `"0/1"`); every other surface's ends in this separator (`"application-portal:"`). Index
+ * paths contain only digits and `/`, so the first separator always splits a path cleanly - and a surface path can
+ * never be mistaken for an application-root index path.
+ */
+internal const val SURFACE_PATH_SEPARATOR: Char = ':'
+
+/** Splits a node path into its surface root sentinel and the index path below it. */
+internal fun splitSurfacePath(path: String): Pair<String, String> {
+    val separator = path.indexOf(SURFACE_PATH_SEPARATOR)
+    if (separator < 0) return "" to path
+    return path.substring(0, separator + 1) to path.substring(separator + 1)
+}
+
+/** The path of [parent]'s child at [segment]: directly after a root sentinel there is no `/`. */
+internal fun childPath(parent: String, segment: String): String =
+    if (parent.isEmpty() || parent.last() == SURFACE_PATH_SEPARATOR) "$parent$segment" else "$parent/$segment"
+
+internal fun visibleTreeRows(root: DOMNode, expandedPaths: Set<String>, rootPath: String = ""): List<VisibleTreeRow> {
     val rows = ArrayList<VisibleTreeRow>()
-    collectVisibleRows(root, "", 0, expandedPaths, rows)
+    collectVisibleRows(root, rootPath, 0, expandedPaths, rows)
     return rows
 }
 
@@ -18,8 +39,7 @@ private fun collectVisibleRows(
     out.add(VisibleTreeRow(path, node, depth))
     if (path in expandedPaths) {
         node.children.forEachIndexed { index, child ->
-            val childPath = if (path.isEmpty()) index.toString() else "$path/$index"
-            collectVisibleRows(child, childPath, depth + 1, expandedPaths, out)
+            collectVisibleRows(child, childPath(path, index.toString()), depth + 1, expandedPaths, out)
         }
     }
 }
@@ -31,6 +51,7 @@ internal fun stepSelection(paths: List<String>, current: String?, delta: Int): S
     return paths[next]
 }
 
+/** Resolves an *index* path below [root]. A surface-prefixed path never resolves here: its first token is not a number. */
 internal fun resolveNodeByPath(root: DOMNode, path: String?): DOMNode? {
     if (path == null) return null
     if (path.isEmpty()) return root
@@ -42,27 +63,29 @@ internal fun resolveNodeByPath(root: DOMNode, path: String?): DOMNode? {
     return current
 }
 
-internal fun pathFromNode(root: DOMNode, target: DOMNode): String? {
-    if (root === target) return ""
-    return searchNodePath(root, target, "")
+internal fun pathFromNode(root: DOMNode, target: DOMNode, rootPath: String = ""): String? {
+    if (root === target) return rootPath
+    return searchNodePath(root, target, rootPath)
 }
 
 private fun searchNodePath(node: DOMNode, target: DOMNode, prefix: String): String? {
     node.children.forEachIndexed { index, child ->
-        val childPath = if (prefix.isEmpty()) index.toString() else "$prefix/$index"
-        if (child === target) return childPath
-        searchNodePath(child, target, childPath)?.let { return it }
+        val path = childPath(prefix, index.toString())
+        if (child === target) return path
+        searchNodePath(child, target, path)?.let { return it }
     }
     return null
 }
 
+/** The rows that must be expanded to show [path]: its surface root and every proper ancestor below it. */
 internal fun ancestorPathsToReveal(path: String): Set<String> {
-    val tokens = path.split('/').filter { it.isNotEmpty() }
+    val (rootPath, indexPath) = splitSurfacePath(path)
+    val tokens = indexPath.split('/').filter { it.isNotEmpty() }
     val result = LinkedHashSet<String>()
-    result.add("")
-    var acc = ""
+    result.add(rootPath)
+    var acc = rootPath
     for (index in 0 until tokens.size - 1) {
-        acc = if (acc.isEmpty()) tokens[index] else "$acc/${tokens[index]}"
+        acc = childPath(acc, tokens[index])
         result.add(acc)
     }
     return result

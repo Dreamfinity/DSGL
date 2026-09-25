@@ -248,7 +248,7 @@ internal class DeclarativeInspectorPortalEntry(
         // and Left/Right/Enter would reach both. Global on purpose: application and picker inputs need their keys
         // too while the inspector is open.
         if (isTextEditing(FocusManager.focusedNode())) return false
-        val root = scene.root ?: return false
+        val trees = scene.trees().ifEmpty { return false }
         val delta =
             when (keyCode) {
                 KeyCodes.UP -> -1
@@ -273,7 +273,7 @@ internal class DeclarativeInspectorPortalEntry(
                     return false
                 }
             }
-        val paths = visibleTreeRows(root, viewState.expandedPaths).map { it.path }
+        val paths = inspectedTreeRows(trees, viewState.expandedPaths).map { it.path }
         val next = stepSelection(paths, viewState.selectedPath, delta) ?: return false
         selectElementAndSyncComponent(scene, viewState, next)
         pendingScrollToSelection = true
@@ -316,10 +316,7 @@ internal fun performInspectorPick(
 
 internal fun selectElementAndSyncComponent(scene: InspectorScene, viewState: InspectorViewState, path: String) {
     viewState.selectedPath = path
-    val owner =
-        scene.root
-            ?.let { resolveNodeByPath(it, path) }
-            ?.ownerComponent
+    val owner = resolveInspectedPath(scene.trees(), path)?.ownerComponent
     syncComponentSelection(scene, viewState, owner)
 }
 
@@ -362,9 +359,14 @@ internal fun updateInspectedScene(
     frame: SystemPortalFrameContext,
 ) {
     scene.root = frame.inspectedRoot
+    scene.surfaces = frame.inspectedSurfaces
     scene.hookRuntime = frame.inspectedHookOwner?.hookRuntime()
-    if (frame.inspectedLayoutRevision != scene.layoutRevision) {
+    // The layout revision only moves with the application root; a surface changing shape - a modal mounting, the
+    // floating window opening - has to be noticed on its own.
+    val shapeChanged = !surfaceShapeMatches(frame.inspectedSurfaces, scene.surfaceShape)
+    if (frame.inspectedLayoutRevision != scene.layoutRevision || shapeChanged) {
         scene.layoutRevision = frame.inspectedLayoutRevision
+        if (shapeChanged) scene.surfaceShape = surfaceShapeOf(frame.inspectedSurfaces)
         build.markDirty()
     }
 }
@@ -521,7 +523,7 @@ private fun openInspectorColorPicker(
     hookRoot: DOMNode,
     property: StyleProperty,
 ) {
-    val node = scene.root?.let { resolveNodeByPath(it, viewState.selectedPath) } ?: return
+    val node = resolveInspectedPath(scene.trees(), viewState.selectedPath) ?: return
     val anchor = findNodeByKey(hookRoot, "style-color-swatch:${property.key}")?.bounds ?: node.bounds
     controller.openColorPicker(node, property, anchor)
 }
