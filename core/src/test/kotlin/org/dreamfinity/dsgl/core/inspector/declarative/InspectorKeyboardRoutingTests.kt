@@ -5,7 +5,10 @@ import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.dom.applyParent
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
 import org.dreamfinity.dsgl.core.dom.elements.TextInputNode
+import org.dreamfinity.dsgl.core.dom.elements.ToggleNode
+import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
+import org.dreamfinity.dsgl.core.event.EventBus
 import org.dreamfinity.dsgl.core.event.FocusManager
 import org.dreamfinity.dsgl.core.event.KeyCodes
 import org.dreamfinity.dsgl.core.event.MouseButton
@@ -14,11 +17,13 @@ import org.dreamfinity.dsgl.core.portal.system.SystemPortalEntryId
 import org.dreamfinity.dsgl.core.portal.system.SystemPortalHost
 import org.dreamfinity.dsgl.core.render.RenderCommand
 import org.dreamfinity.dsgl.core.style.StyleEngine
+import org.dreamfinity.dsgl.core.style.StyleProperty
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -37,6 +42,7 @@ class InspectorKeyboardRoutingTests {
     private lateinit var appRoot: ContainerNode
     private lateinit var appInput: TextInputNode
     private lateinit var host: SystemPortalHost
+    private lateinit var controller: InspectorController
 
     @BeforeTest
     fun setUp() {
@@ -48,7 +54,7 @@ class InspectorKeyboardRoutingTests {
         appInput = TextInputNode(text = "app", key = "app-input").applyParent(appRoot)
         DomTree(appRoot).render(ctx, VIEWPORT_W, VIEWPORT_H)
 
-        val controller = InspectorController()
+        controller = InspectorController()
         host = SystemPortalHost(controller)
         controller.toggle()
         viewState().selectedPath = TARGET_PATH
@@ -59,6 +65,12 @@ class InspectorKeyboardRoutingTests {
     fun cleanup() {
         FocusManager.clearFocus()
         StyleEngine.clearAllInspectorOverrides()
+        // EventBus never frees a node on its own, and the colour picker's value field cancels any Escape posted without
+        // a target - which other suites post. Every node these tests built has to be unregistered.
+        EventBus.run {
+            SystemPortalEntryId.entries.forEach { id -> host.debugEntryNode(id)?.clearListenersDeep() }
+            appRoot.clearListenersDeep()
+        }
     }
 
     @Test
@@ -112,6 +124,102 @@ class InspectorKeyboardRoutingTests {
     }
 
     @Test
+    fun `escape with nothing focused is left to the surfaces below`() {
+        // An open modal or menu below must still close on it; the screen host hides the inspector only when nobody
+        // claims the Escape.
+        StyleEngine.setInspectorOverrideLiteral("edit-target", StyleProperty.MARGIN, "7px").getOrThrow()
+        assertNull(FocusManager.focusedNode(), "seed: nothing focused")
+
+        assertFalse(host.handleKeyDown(KeyCodes.ESCAPE, NO_CHAR), "the System portal lets the Escape through")
+        frame()
+
+        assertTrue(controller.active)
+        assertNotNull(StyleEngine.inspectorOverrideFor("edit-target", StyleProperty.MARGIN), "and no edit is touched")
+    }
+
+    @Test
+    fun `escape with pick armed cancels the pick first`() {
+        viewState().pickActive = true
+        viewState().hoveredPath = TARGET_PATH
+
+        assertTrue(host.handleKeyDown(KeyCodes.ESCAPE, NO_CHAR))
+        frame()
+
+        assertFalse(viewState().pickActive, "the pick is cancelled")
+        assertNull(viewState().hoveredPath, "and its hover highlight cleared")
+        assertTrue(controller.active, "while the inspector stays open")
+    }
+
+    @Test
+    fun `escape in an inspector field cancels the edit, and the next one is left to the host`() {
+        FocusManager.requestFocus(field("margin-top"))
+
+        assertTrue(host.handleKeyDown(KeyCodes.ESCAPE, NO_CHAR), "the field takes the first Escape")
+        frame()
+        assertNull(FocusManager.focusedNode(), "and is left")
+        assertTrue(controller.active, "without closing the inspector")
+
+        assertFalse(host.handleKeyDown(KeyCodes.ESCAPE, NO_CHAR), "the next Escape goes on down")
+        assertTrue(controller.active)
+    }
+
+    @Test
+    fun `escape closes the inspector's colour picker before anything else`() {
+        controller.installColorPickerPortalService(host.systemInspectorColorPickerService())
+        val target = findNode(appRoot, "edit-target") ?: error("edit target missing")
+        controller.openColorPicker(target, StyleProperty.BACKGROUND_COLOR, Rect(10, 10, 10, 10))
+        frame()
+        frame()
+        assertTrue(controller.isColorPickerOpen(), "seed: the picker is open")
+
+        assertTrue(host.handleKeyDown(KeyCodes.ESCAPE, NO_CHAR), "the picker takes the Escape")
+
+        assertFalse(controller.isColorPickerOpen(), "and closes")
+        assertTrue(controller.active, "leaving the inspector open")
+    }
+
+    @Test
+    fun `escape leaves the colour picker open while a field is focused`() {
+        // The focused field gets its Escape - to cancel its own edit - before the picker may close on one.
+        controller.installColorPickerPortalService(host.systemInspectorColorPickerService())
+        val target = findNode(appRoot, "edit-target") ?: error("edit target missing")
+        controller.openColorPicker(target, StyleProperty.BACKGROUND_COLOR, Rect(10, 10, 10, 10))
+        frame()
+        frame()
+        FocusManager.requestFocus(field("margin-top"))
+
+        host.handleKeyDown(KeyCodes.ESCAPE, NO_CHAR)
+
+        assertTrue(controller.isColorPickerOpen(), "the picker stays open")
+    }
+
+    @Test
+    fun `a splitter drag the inspector was hidden in is not resumed when it reopens`() {
+        val splitter = inspectorNode("dsgl-inspector-splitter-h")
+        val x = splitter.bounds.x + splitter.bounds.width / 2
+        val y = splitter.bounds.y + splitter.bounds.height / 2
+        assertTrue(host.handleMouseDown(x, y, MouseButton.LEFT), "seed: the splitter drag began")
+
+        controller.deactivate()
+        frame()
+        controller.toggle()
+        frame()
+
+        assertFalse(host.handleMouseMove(VIEWPORT_W - 2, VIEWPORT_H - 2), "a move far from the panel is not captured")
+    }
+
+    @Test
+    fun `escape with a focused control that is not a text field is left to that control`() {
+        // Text fields already skip the inspector's key handling; a focused toggle does not, and must still get its
+        // Escape rather than have it close the inspector.
+        val toggle = ToggleNode(key = "app-toggle").applyParent(appRoot)
+        FocusManager.requestFocus(toggle)
+
+        assertFalse(host.handleKeyDown(KeyCodes.ESCAPE, NO_CHAR))
+        assertTrue(controller.active)
+    }
+
+    @Test
     fun `a pick while a field is being edited blurs that field first`() {
         // The pick press is consumed by the manual half, so no MOUSEDOWN reaches the DOM and nothing else would
         // blur the field - it would stay focused on the "same" side key while the selection moved underneath it.
@@ -147,6 +255,10 @@ class InspectorKeyboardRoutingTests {
         if (node.key == key) return node
         return node.children.firstNotNullOfOrNull { findNode(it, key) }
     }
+
+    private fun inspectorNode(key: String): DOMNode =
+        findNode(host.debugEntryNode(SystemPortalEntryId.Inspector) ?: error("inspector entry missing"), key)
+            ?: error("inspector node $key missing")
 
     private val ctx: UiMeasureContext =
         object : UiMeasureContext {

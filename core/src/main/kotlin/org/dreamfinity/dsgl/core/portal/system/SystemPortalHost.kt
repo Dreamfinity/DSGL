@@ -11,6 +11,7 @@ import org.dreamfinity.dsgl.core.dom.elements.SingleLineInputNode
 import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.event.FocusManager
+import org.dreamfinity.dsgl.core.event.KeyCodes
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.hooks.DomainHookRenderBuild
 import org.dreamfinity.dsgl.core.hooks.HookOwner
@@ -486,7 +487,12 @@ class SystemPortalHost(
             if (shouldRouteSystemTextInputKeyDownToDom()) {
                 return false
             }
-            return popupMount.popupEngine.handleKeyDown(keyCode, keyChar)
+            if (popupMount.popupEngine.handleKeyDown(keyCode, keyChar)) return true
+            // Escape that nothing inside the picker claimed closes the picker, the topmost thing open - as a popup does -
+            // rather than falling through to what is beneath it.
+            if (keyCode != KeyCodes.ESCAPE || FocusManager.focusedNode() != null) return false
+            close()
+            return true
         }
 
         private fun shouldRouteSystemTextInputKeyDownToDom(): Boolean {

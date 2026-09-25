@@ -240,6 +240,12 @@ The inspector's tree navigation handles keys on the System portal's manual path,
 delivers a key to the focused node. It yields whenever a text input or text area is focused, on any surface, so arrow
 keys and Enter reach the field being edited instead of moving the tree selection.
 
+Escape with nothing focused closes one thing at a time, topmost first, following the surface order. On the System
+portal, the inspector's colour picker closes itself, and an armed pick is cancelled. Anything else goes on down, so an
+Application-portal modal or menu still gets it first. Only an Escape that no surface claims reaches the screen host's close
+point, and there an open inspector is closed instead of the screen, because closing the screen clears every inspector
+edit.
+
 Retention is part of finishing a reconcile, because reconciliation is what invalidates node identity.
 `DomTree.reconcileWith` re-resolves focus for the tree it just reconciled — by node key first, then by recorded
 position — so focus follows a node that was replaced and is cleared when that node is gone from the next template. It

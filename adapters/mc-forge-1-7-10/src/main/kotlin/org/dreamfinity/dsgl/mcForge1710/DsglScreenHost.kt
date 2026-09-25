@@ -728,6 +728,10 @@ abstract class DsglScreenHost(
         ClipboardBridge.install(null)
         ScreenColorSamplerBridge.install(null)
         FocusManager.clearFocus()
+        // The Escape that closed this screen is usually still held: its key-up goes to whatever is shown next, unless
+        // it was already queued this tick. Left in, a re-shown instance of the same screen would swallow its first
+        // Escape as a repeat.
+        pressedKeys.clear()
         DndRuntime.engine.cancelActiveDrag()
         applicationPortalHost.closeFloatingPortals()
         systemPortalHost.clearRefs()
@@ -1453,9 +1457,22 @@ abstract class DsglScreenHost(
             } else {
                 window.onKeyTyped(keyChar, keyCode)
                 if (keyCode == Keyboard.KEY_ESCAPE) {
-                    mc.displayGuiScreen(null)
+                    closeScreenOrInspectorOnEscape()
                 }
             }
+        }
+    }
+
+    /**
+     * An Escape no surface claimed closes the screen - unless the inspector is open. Closing the screen clears every
+     * inspector edit, so that Escape closes the inspector instead, keeping the edits, as F12 does; the next one closes
+     * the screen. Decided here, where nothing else wanted the Escape, so open modals and menus still close first.
+     */
+    private fun closeScreenOrInspectorOnEscape() {
+        if (inspector.active) {
+            inspector.deactivate()
+        } else {
+            mc.displayGuiScreen(null)
         }
     }
 
@@ -1768,6 +1785,12 @@ abstract class DsglScreenHost(
     }
 
     internal fun debugPendingCleanupCount(): Int = pendingCleanupRoots.size
+
+    internal fun debugInspectorForTests(): InspectorController = inspector
+
+    internal fun debugApplicationRootKeyDownForTests(keyCode: Int, keyChar: Char) {
+        dispatchApplicationRootKeyDown(keyCode, keyChar)
+    }
 
     internal fun debugBindTreeForTests(tree: DomTree, needsLayout: Boolean = false) {
         domTree = tree

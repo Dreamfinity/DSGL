@@ -6,6 +6,11 @@ System portal so it never inherits your application's styling.
 ## Opening it
 
 - **F12** toggles the inspector on any DSGL screen. Hold **Left Shift** to suppress it, so `Shift+F12` stays free.
+- **Escape** closes the topmost thing open, one press at a time. With a field or control focused, it goes to that
+  field. Otherwise it closes the inspector's colour picker, or cancels an armed pick, or goes to an open modal or menu.
+  A modal or menu closes on it, except a modal set to ignore Escape, which still keeps it. When nothing else claims the
+  Escape, it closes the inspector itself, keeping every edit, as F12 does. The next Escape after that closes the screen
+  as usual.
 - In the demo mod, **J** opens the showcase window, which is the easiest place to explore the inspector.
 
 The panel is draggable and resizable, and can be minimised. A **pick** button next to the tabs lets you click a node
@@ -26,7 +31,8 @@ emit several DOM nodes, one, or none at all.
 ## Editing values
 
 The numbers in the Elements tab's box model are editable: click one, type, and the element restyles as you type.
-Editing follows browser devtools, except that Enter keeps the field focused (the warning below explains why):
+Editing follows browser devtools, except that Enter keeps the field focused, so Enter then Escape means "keep the
+value, then leave the field":
 
 | You do | What happens |
 | --- | --- |
@@ -42,11 +48,11 @@ Elements tree selection. The tree navigates by keyboard only when nothing is bei
 These edits are **inspector overrides**. They restyle the running screen only and are never written to your
 stylesheets or code.
 
-!!! warning "Escape with nothing focused closes the screen"
-    Closing the screen - or anything that re-initialises it, such as resizing the game window - clears every
-    inspector override. Escape inside a field only leaves that field, but once nothing is focused - after that
-    Escape, or after clicking away - the next Escape reaches the screen and closes it. Finish an edit with **Enter**
-    to keep the value and stay protected.
+!!! note "What clears inspector edits"
+    Edits live only as long as the screen: closing it - or anything that re-initialises it, such as resizing the game
+    window - clears every inspector override. A stray Escape while the inspector is open does not: it closes the
+    inspector, not the screen, and your edits stay applied. With the inspector closed, the next Escape closes the screen
+    and clears them.
 
 ## Reading the Components tree
 

@@ -142,8 +142,8 @@ internal fun ComponentProps.bindInspectorEdit(session: InspectorEditSession, fie
             when (event.keyCode) {
                 // Left uncancelled: the surface router's own Escape rule blurs the field once this has restored it.
                 KeyCodes.ESCAPE -> session.cancel(fieldKey)?.let(field::settleText)
-                // The field has already run its own Enter handling by now. Focus stays, so a following Escape still
-                // lands on the field instead of falling through to the screen.
+                // The field has already run its own Enter handling by now. Focus stays, so Enter then Escape means
+                // "keep the value, then leave the field".
                 KeyCodes.ENTER -> session.commit(fieldKey, field.text)?.let(field::settleText)
             }
         }

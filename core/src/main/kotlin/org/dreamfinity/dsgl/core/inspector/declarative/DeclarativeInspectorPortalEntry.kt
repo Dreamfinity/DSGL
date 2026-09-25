@@ -126,6 +126,8 @@ internal class DeclarativeInspectorPortalEntry(
             scene.hookRuntime?.setProfilingEnabled(false)
             state.panelState.hide()
             state.dragSession.end()
+            // A splitter drag the hide interrupted must not be resumed, against a released button, on reopen.
+            layout.endDrag()
             floatingPanel.syncPanelRect(null)
             return
         }
@@ -237,12 +239,12 @@ internal class DeclarativeInspectorPortalEntry(
     }
 
     override fun handleKeyDown(keyCode: Int, keyChar: Char): Boolean {
-        if (!state.active) return false
         // This entry is on the manual dispatch path, which runs before the DOM router delivers keys to the focused
-        // node - so without this, Up/Down would move the tree selection instead of reaching a field being edited,
-        // and Left/Right/Enter would reach both. Global on purpose: application and picker inputs need their keys
-        // too while the inspector is open.
-        if (isTextEditing(FocusManager.focusedNode())) return false
+        // node - so without the text-editing yield, Up/Down would move the tree selection instead of reaching a field
+        // being edited, and Left/Right/Enter would reach both. Global on purpose: application and picker inputs need
+        // their keys too while the inspector is open.
+        if (!state.active || isTextEditing(FocusManager.focusedNode())) return false
+        if (keyCode == KeyCodes.ESCAPE) return cancelPickOnEscape(inspectorController, viewState)
         val trees = scene.trees().ifEmpty { return false }
         val delta =
             when (keyCode) {
@@ -287,6 +289,18 @@ private fun abandonOrphanedEdit(scene: InspectorScene, inspectorRoot: DOMNode) {
     if (!scene.editSession.isOpen) return
     val focusedKey = FocusManager.focusedNodeWithin(inspectorRoot)?.key
     if (!scene.editSession.isOpenFor(focusedKey)) scene.editSession.abandon()
+}
+
+/**
+ * Escape with nothing focused cancels an armed pick - the inspector's own topmost interaction. Any other Escape is left
+ * to the surfaces below, so an open modal or menu still closes; one nobody claims reaches the screen host, which hides
+ * the inspector instead of closing the screen. With anything focused it is left to that node.
+ */
+private fun cancelPickOnEscape(controller: InspectorController, viewState: InspectorViewState): Boolean {
+    if (!controller.active || !viewState.pickActive || FocusManager.focusedNode() != null) return false
+    viewState.pickActive = false
+    viewState.hoveredPath = null
+    return true
 }
 
 /** A focused node that consumes arrow keys, Home/End and Enter itself, so the tree's shortcuts must yield to it. */
