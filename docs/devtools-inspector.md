@@ -9,13 +9,14 @@ System portal so it never inherits your application's styling.
 - In the demo mod, **J** opens the showcase window, which is the easiest place to explore the inspector.
 
 The panel is draggable and resizable, and can be minimised. A **pick** button next to the tabs lets you click a node
-on screen to select it.
+on screen to select it. Pick follows input order: when a modal is open, clicking over it selects the modal's content,
+not the page behind it.
 
 ## The three tabs
 
 | Tab | Shows |
 | --- | --- |
-| **Elements** | The retained DOM tree - one row per `DOMNode`, in child order. Selecting a row shows its box model and resolved styles, and highlights it on screen. |
+| **Elements** | The retained DOM tree - one row per `DOMNode`, in child order. Selecting a row shows its box model and resolved styles, and highlights it on screen. The application root comes first; below it, a collapsed `[application-portal]` row holds what the application portal mounts - its debug-tint node first, then open modals and the floating window. |
 | **Components** | The component tree: which `@UiComponent` functions are currently rendering, their identity, and the hooks each one owns. |
 | **Profiler** | The same components as a flat list, sorted by render count so the hottest are first. Not a tree - there is no indentation or expansion here. |
 
@@ -82,7 +83,9 @@ Two cases where the order cannot mirror the screen exactly, by construction:
 
 - a component that emits no DOM at all - the drag-and-drop hook frames above - has no position on screen, and is
   listed next to the component that entered it;
-- a component rendered into a portal (a modal's contents, for example) owns no node under the inspected root.
+- a component rendered into a portal (a modal's contents, for example) has its nodes under `[application-portal]`,
+  not under the application root. "Reveal in Elements" still finds them there. The component that calls
+  `modalPortal` also owns the modal's full-screen backdrop, so its highlight covers the whole screen.
 
 ## Declaring a component
 
@@ -162,6 +165,16 @@ It is not published to a repository yet, so this works inside the DSGL build onl
 - Components with no key fall back to positional identity; that is a real behaviour, not a bug to report.
 - The inspector renders in the System portal and is deliberately isolated from application styling, so your
   stylesheets do not affect it and it does not affect them.
+- The inspector reaches the application root and the application portal only. The System portal (where the inspector
+  itself and the system colour picker live) and the Debug surfaces are not inspected: their styling is isolated from
+  the application's, so the Styles pane would misreport them, and edits there would not apply.
+- Select popups, context menus, the colour-picker popup and drag ghosts are painted directly rather than built as DOM,
+  so they have no rows and a pick passes straight through them.
+- Style edits are keyed by node key. Every open modal shares keys such as `modal.header`, so an edit on one modal's
+  header applies to all of them.
+- A modal that traps focus and holds a focusable control - a text input, as in `promptModal` - takes focus back on
+  every frame. While one is open, the inspector's fields cannot keep focus, so values cannot be edited, and what you
+  type goes into the modal's control instead. Modals holding only buttons are unaffected.
 - IntelliJ does not know about the transform; the generated `enterComponent`/`leaveComponent` calls are invisible in
   the editor and appear only in compiled output.
 

@@ -14,3 +14,9 @@ internal class InspectedTree(
 ) {
     val rootPath: String = surfaceRootPath(surface)
 }
+
+/** A node the inspector found, with the path that selects it. */
+internal class InspectedNode(
+    val path: String,
+    val node: DOMNode,
+)

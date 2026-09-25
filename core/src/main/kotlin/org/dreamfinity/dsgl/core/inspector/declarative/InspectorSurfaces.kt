@@ -1,6 +1,7 @@
 package org.dreamfinity.dsgl.core.inspector.declarative
 
 import org.dreamfinity.dsgl.core.dom.DOMNode
+import org.dreamfinity.dsgl.core.event.collectHoverChain
 import org.dreamfinity.dsgl.core.inspector.InspectorPresentationSupport
 import org.dreamfinity.dsgl.core.portal.InspectedSurfaceRoot
 import org.dreamfinity.dsgl.core.portal.ScreenDomainSurface
@@ -29,6 +30,21 @@ internal fun resolveInspectedPath(trees: List<InspectedTree>, path: String?): DO
     val tree = trees.firstOrNull { it.rootPath == rootPath } ?: return null
     return resolveNodeByPath(tree.root, indexPath)
 }
+
+/**
+ * The topmost content node under a point, across every tree, with its path.
+ *
+ * Trees are asked in input-priority order - the surface that would receive a press first is asked first - so an
+ * open modal wins over the application node behind it. Scaffold nodes are transparent: the pick sees through them to
+ * the content they hold, or on to the surface below.
+ */
+internal fun pickInspectedNode(trees: List<InspectedTree>, x: Int, y: Int): InspectedNode? =
+    trees
+        .sortedBy { ScreenDomainSurfaces.inputPriority.indexOf(it.surface) }
+        .firstNotNullOfOrNull { tree ->
+            val hit = collectHoverChain(tree.root, x, y) { !it.isSurfaceScaffold }.lastOrNull()
+            hit?.let { node -> pathFromNode(tree.root, node, tree.rootPath)?.let { InspectedNode(it, node) } }
+        }
 
 /** The rows of every tree, in order - so keyboard stepping runs from the application root into the other surfaces. */
 internal fun inspectedTreeRows(trees: List<InspectedTree>, expandedPaths: Set<String>): List<VisibleTreeRow> =

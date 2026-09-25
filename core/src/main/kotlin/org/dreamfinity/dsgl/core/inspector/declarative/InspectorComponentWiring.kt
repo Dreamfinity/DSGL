@@ -34,6 +34,25 @@ internal fun primaryOwnedNode(root: DOMNode, componentId: ComponentInstanceId): 
     return null
 }
 
+/** [componentOwnedUnionRect] across every tree: a component can render into the application root and a portal. */
+internal fun componentOwnedUnionRect(trees: List<InspectedTree>, componentId: ComponentInstanceId): Rect? {
+    var union: Rect? = null
+    trees.forEach { tree ->
+        componentOwnedUnionRect(tree.root, componentId)?.let { rect ->
+            union =
+                union?.let { unionRect(it, rect) } ?: rect
+        }
+    }
+    return union
+}
+
+/** [primaryOwnedNode] across every tree, with its path. Trees are in display order, so the application root wins. */
+internal fun primaryOwnedInspectedNode(trees: List<InspectedTree>, componentId: ComponentInstanceId): InspectedNode? =
+    trees.firstNotNullOfOrNull { tree ->
+        val owned = primaryOwnedNode(tree.root, componentId)
+        owned?.let { node -> pathFromNode(tree.root, node, tree.rootPath)?.let { InspectedNode(it, node) } }
+    }
+
 private fun forEachOwnedNode(node: DOMNode, componentId: ComponentInstanceId, action: (DOMNode) -> Unit) {
     if (isOwnedBy(node, componentId)) action(node)
     node.children.forEach { child -> forEachOwnedNode(child, componentId, action) }

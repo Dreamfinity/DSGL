@@ -132,6 +132,9 @@ Any future refactor must preserve these orders unless a deliberate architecture 
 - viewport-local lifecycle for that surface
 - render/paint/input forwarding for that surface
 - cleanup of state mounted through that surface
+- optionally, an `inspectableRoot`: the DOM root devtools may browse for that surface. When a host offers one, its
+  layout must be current whenever the surface is render- or input-enabled, because the inspector highlights and
+  hit-tests with its node bounds
 
 Screen/runtime ownership classes now use domain/portal terminology, and their runtime contract is domain-surface-first
 through `DomainSurfaceHost`.
@@ -254,6 +257,19 @@ detail, with focus restore/trap requests scoped to the modal portal DOM root whe
 
 Inspector and system color picker UI are system portal entries. They keep system style isolation and may still use
 system-domain manual dispatch plus DOM fallback internally where native Inspector/color-picker DOM editing requires it.
+
+The inspector browses more than the application root. The screen host passes it every surface whose host offers an
+`inspectableRoot` and is render- or input-enabled - today the Application portal, which holds open modals and the
+floating window. The System portal and Debug surfaces are deliberately not offered: their styling is isolated from the
+application's, so the inspector's style panes and edits would not describe or reach them. Pick mode asks surfaces in
+input-priority order, so an open modal, which consumes every press, is picked over the page behind it. Pick is
+geometric - the topmost node containing the point, on any offered surface - while input goes to interactive targets
+on input-enabled surfaces, so the two can differ at the edges: a panel's drop shadow, or a surface whose input is
+switched off in the debug toggles. Nodes that only mount or position a surface's content - the application portal
+root and its debug tint, modal roots, the floating-window host, floating-panel roots - are viewport-sized and would
+contain every point, so they set `DOMNode.isSurfaceScaffold` and pick sees through them. **Any new full-surface mount
+node on an inspected surface must set it**, or it will swallow every pick there. The System and Debug mount nodes are
+not flagged, because those surfaces are not inspected; they must be before they are offered.
 
 DnD drag visuals are floating UI. Application-owned drag ghosts are represented as Application portal entries and are
 painted as part of the Application portal surface, after Application root content and before later higher-domain

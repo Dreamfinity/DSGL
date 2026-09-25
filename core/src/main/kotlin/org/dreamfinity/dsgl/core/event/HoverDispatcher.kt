@@ -23,6 +23,32 @@ fun collectHoverChain(root: DOMNode, mouseX: Int, mouseY: Int): List<DOMNode> {
     return out
 }
 
+/**
+ * Like [collectHoverChain], except that a node for which [countsAsHit] is false never ends the chain.
+ *
+ * Its children are still searched; when none of them is hit, the node drops out and the search carries on with its
+ * remaining siblings in hit-test order - those painted beneath it - exactly as if it had not contained the point. Used
+ * to see through full-viewport mount nodes that geometrically contain every point but hold no content of their own.
+ */
+internal fun collectHoverChain(
+    root: DOMNode,
+    mouseX: Int,
+    mouseY: Int,
+    countsAsHit: (DOMNode) -> Boolean,
+): List<DOMNode> {
+    val out = ArrayList<DOMNode>(8)
+    collectHoverChain(
+        root = root,
+        mouseX = mouseX,
+        mouseY = mouseY,
+        parentTransform = AffineTransform2D.IDENTITY,
+        parentInputClipRect = null,
+        out = out,
+        countsAsHit = countsAsHit,
+    )
+    return out
+}
+
 internal fun collectHoverChain(
     root: DOMNode,
     mouseX: Int,
@@ -30,6 +56,7 @@ internal fun collectHoverChain(
     parentTransform: AffineTransform2D,
     parentInputClipRect: Rect?,
     out: MutableList<DOMNode>,
+    countsAsHit: (DOMNode) -> Boolean = { true },
 ): Boolean {
     if (root.styleDisabled) return false
     if (!root.isHitTestVisible()) return false
@@ -56,6 +83,7 @@ internal fun collectHoverChain(
                     parentTransform = projection.worldTransform,
                     parentInputClipRect = childInputClipRect,
                     out = out,
+                    countsAsHit = countsAsHit,
                 )
             ) {
                 return true
@@ -63,7 +91,7 @@ internal fun collectHoverChain(
         }
     }
 
-    if (projection.selfContainsPoint) {
+    if (projection.selfContainsPoint && countsAsHit(root)) {
         return true
     }
     out.removeAt(out.lastIndex)

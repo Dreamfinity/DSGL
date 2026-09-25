@@ -15,6 +15,8 @@ import org.dreamfinity.dsgl.core.hooks.DomainHookRenderBuild
 import org.dreamfinity.dsgl.core.hooks.HookEntryKind
 import org.dreamfinity.dsgl.core.hooks.HookOwner
 import org.dreamfinity.dsgl.core.hooks.HookRenderSessionMode
+import org.dreamfinity.dsgl.core.portal.InspectedSurfaceRoot
+import org.dreamfinity.dsgl.core.portal.ScreenDomainSurfaces
 import org.dreamfinity.dsgl.core.portal.system.SystemPortalFrameContext
 import org.dreamfinity.dsgl.core.render.RenderCommand
 import org.dreamfinity.dsgl.core.style.Display
@@ -161,6 +163,39 @@ class InspectorComponentsPanelTests {
 
         assertEquals(counter.path, harness.viewState.selectedComponentPath)
         assertEquals(counter.instanceId, harness.viewState.selectedComponentId)
+    }
+
+    @Test
+    fun `revealing a component that renders only into the portal selects its node there`() {
+        // A component rendered inside a modal's content - a @UiComponent called from ModalSpec.content - owns nodes
+        // only in the application portal.
+        val runtime = runtimeWithCounter()
+        val counter =
+            runtime
+                .inspectComponentTree()
+                .components
+                .first { it.depth == 1 }
+        val appRoot = ContainerNode(stackLayout = false, key = "app-root").apply { bounds = Rect(0, 0, 100, 100) }
+        val portalRoot = ContainerNode(stackLayout = false, key = "portal-root").apply { bounds = Rect(0, 0, 100, 100) }
+        ContainerNode(stackLayout = false, key = "owned-in-portal")
+            .apply {
+                bounds = Rect(10, 10, 20, 20)
+                ownerComponent = counter.instanceId
+            }.applyParent(portalRoot)
+        val scene =
+            InspectorScene().apply {
+                hookRuntime = runtime
+                root = appRoot
+                surfaces = listOf(InspectedSurfaceRoot(ScreenDomainSurfaces.ApplicationPortal, portalRoot))
+            }
+        val viewState = InspectorViewState()
+
+        revealComponentInElements(scene, viewState, counter)
+
+        assertEquals("application-portal:0", viewState.selectedPath)
+        assertTrue("application-portal:" in viewState.expandedPaths, "its surface is expanded so the row shows")
+        assertEquals("application-portal:0", viewState.scrollTargetPath, "and the tree is asked to scroll to it")
+        assertEquals(InspectorTab.Elements, viewState.activeTab)
     }
 
     @Test

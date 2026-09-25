@@ -725,6 +725,12 @@ class FloatingPanel(
     ) : DOMNode(key) {
         override val styleType: String = "dsgl-floating-panel"
 
+        init {
+            // Rendered at the full viewport rect by its host, so it contains every point; the chrome and body within
+            // it are the content.
+            isSurfaceScaffold = true
+        }
+
         override fun measure(ctx: UiMeasureContext): Size =
             Size(bounds.width.coerceAtLeast(0), bounds.height.coerceAtLeast(0))
 

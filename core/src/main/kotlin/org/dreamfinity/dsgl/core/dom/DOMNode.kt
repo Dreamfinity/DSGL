@@ -193,6 +193,19 @@ abstract class DOMNode(
     val children: MutableList<DOMNode> = mutableListOf()
     var parent: DOMNode? = null
     internal var ownerComponent: ComponentInstanceId? = null
+
+    /**
+     * Marks a node that only mounts or positions a surface's content. Such nodes are sized to the whole viewport, so
+     * geometrically they contain every point. Today: the application portal root and its debug tint, modal portal
+     * roots, the floating-window host, and floating-panel roots.
+     *
+     * Input ignores this. The inspector's pick treats these nodes as transparent, so it can reach the content they
+     * hold, or fall through to the surface below. The flag is set when the node is constructed, by its own class or
+     * the one that creates it; reconcile does not copy it. It matters only on surfaces the inspector is offered - the
+     * System and Debug mount nodes are not flagged and must be before those surfaces are - and any new full-surface
+     * mount node on an inspected surface must set it, or it will swallow every pick there.
+     */
+    internal var isSurfaceScaffold: Boolean = false
     var bounds: Rect = Rect(0, 0, 0, 0)
     var width: Int? = null
     var height: Int? = null

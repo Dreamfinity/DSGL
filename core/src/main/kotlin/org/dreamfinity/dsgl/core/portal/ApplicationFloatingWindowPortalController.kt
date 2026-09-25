@@ -220,6 +220,11 @@ internal class ApplicationFloatingWindowNode(
 ) : DOMNode(key) {
     override val styleType: String = "dsgl-application-f10-floating-window"
 
+    init {
+        // Takes the viewport's bounds to host its panel; the panel is the content.
+        isSurfaceScaffold = true
+    }
+
     private val hitTargetNode: DOMNode =
         FloatingWindowPanelHitNode(
             floatingPanel = floatingPanel,

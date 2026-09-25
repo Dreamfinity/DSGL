@@ -69,6 +69,12 @@ class InspectorApplicationPortalTests {
     @AfterTest
     fun cleanup() {
         FocusManager.clearFocus()
+        // The modal registers key listeners on the EventBus; left behind, they leak into later suites - the known
+        // cause of the modal keyboard suite's order-dependent failure.
+        EventBus.run {
+            appTree.clearRefs()
+            appTree.root.clearListenersDeep()
+        }
         portalHost.clearRefs()
         ModalPortalSessionStore.forgetPortal(HOST_KEY)
     }
@@ -101,6 +107,7 @@ class InspectorApplicationPortalTests {
         host.handleKeyDown(KeyCodes.DOWN, '\u0000')
 
         assertEquals(PORTAL_ROOT, viewState().selectedPath, "keyboard stepping runs on into the other surfaces")
+        assertEquals(PORTAL_ROOT, viewState().scrollTargetPath, "and asks the tree to scroll to the new row")
     }
 
     @Test

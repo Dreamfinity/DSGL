@@ -7,6 +7,8 @@ import org.dreamfinity.dsgl.core.dom.layout.Rect
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.hooks.ComponentInstanceId
 import org.dreamfinity.dsgl.core.inspector.InspectorController
+import org.dreamfinity.dsgl.core.portal.InspectedSurfaceRoot
+import org.dreamfinity.dsgl.core.portal.ScreenDomainSurfaces
 import org.dreamfinity.dsgl.core.portal.system.SystemPortalFrameContext
 import org.dreamfinity.dsgl.core.render.RenderCommand
 import kotlin.test.Test
@@ -77,6 +79,67 @@ class InspectorHighlightOverlayTests {
     }
 
     @Test
+    fun `overlay paints a selected node that lives in the application portal`() {
+        val appRoot = appRootWithChild()
+        val portalRoot = portalRootWithChild()
+        val viewState = InspectorViewState().apply { selectedPath = "application-portal:0" }
+        val entry = activeOverlay(viewState, appRoot, listOf(portalSurface(portalRoot)))
+
+        val commands = paintOverlay(entry)
+
+        assertTrue(
+            commands.any { it is RenderCommand.DrawRect && it.x == 20 && it.y == 120 && it.width == 30 && it.height == 30 },
+            "the portal node's box is drawn, where only an application-root node could be before",
+        )
+    }
+
+    @Test
+    fun `overlay follows a portal root that is replaced between frames`() {
+        // The overlay keeps its trees across frames and rebuilds them only when a root changes - so a new root under
+        // the same surface has to count as a change, or the highlight would stay on the old tree.
+        val appRoot = appRootWithChild()
+        val viewState = InspectorViewState().apply { selectedPath = "application-portal:0" }
+        val entry = activeOverlay(viewState, appRoot, listOf(portalSurface(portalRootWithChild())))
+        val replacement = ContainerNode(stackLayout = false, key = "portal-root-2").apply { bounds = Rect(0, 0, VIEWPORT, VIEWPORT) }
+        ContainerNode(stackLayout = false, key = "portal-child-2")
+            .apply { bounds = Rect(200, 300, 30, 30) }
+            .applyParent(replacement)
+
+        entry.sync(frame(appRoot).copy(inspectedSurfaces = listOf(portalSurface(replacement))))
+        val commands = paintOverlay(entry)
+
+        assertTrue(commands.any { it is RenderCommand.DrawRect && it.x == 200 && it.y == 300 }, "the new root's node")
+        assertFalse(commands.any { it is RenderCommand.DrawRect && it.x == 20 && it.y == 120 }, "not the old one")
+    }
+
+    @Test
+    fun `component highlight spans what the component renders in the application root and the portal`() {
+        // A component that opens a modal renders into both trees; its highlight has to cover both.
+        val appRoot = appRootWithChild()
+        val portalRoot = portalRootWithChild()
+        val componentId = ComponentInstanceId.root(Any()).child("Dialog", explicitKey = null, positionalIndex = 0)
+        appRoot.children
+            .first()
+            .ownerComponent = componentId
+        portalRoot.children
+            .first()
+            .ownerComponent = componentId
+        val viewState =
+            InspectorViewState().apply {
+                activeTab = InspectorTab.Components
+                selectedComponentId = componentId
+            }
+        val entry = activeOverlay(viewState, appRoot, listOf(portalSurface(portalRoot)))
+
+        val commands = paintOverlay(entry)
+
+        assertTrue(
+            commands.any { it is RenderCommand.DrawRect && it.x == 20 && it.y == 50 && it.width == 110 && it.height == 100 },
+            "the union of the app node (50,50 80x40) and the portal node (20,120 30x30)",
+        )
+    }
+
+    @Test
     fun `no component highlight on the components tab without a selection`() {
         val viewState = InspectorViewState().apply { activeTab = InspectorTab.Components }
         val entry = activeOverlay(viewState, appRootWithChild())
@@ -117,10 +180,24 @@ class InspectorHighlightOverlayTests {
         return appRoot
     }
 
-    private fun activeOverlay(viewState: InspectorViewState, appRoot: DOMNode): InspectorHighlightOverlayEntry {
+    private fun portalRootWithChild(): DOMNode {
+        val portalRoot = ContainerNode(stackLayout = false, key = "portal-root").apply { bounds = Rect(0, 0, VIEWPORT, VIEWPORT) }
+        ContainerNode(stackLayout = false, key = "portal-child")
+            .apply { bounds = Rect(20, 120, 30, 30) }
+            .applyParent(portalRoot)
+        return portalRoot
+    }
+
+    private fun portalSurface(root: DOMNode): InspectedSurfaceRoot = InspectedSurfaceRoot(ScreenDomainSurfaces.ApplicationPortal, root)
+
+    private fun activeOverlay(
+        viewState: InspectorViewState,
+        appRoot: DOMNode,
+        surfaces: List<InspectedSurfaceRoot> = emptyList(),
+    ): InspectorHighlightOverlayEntry {
         val controller = InspectorController().apply { toggle() }
         val entry = InspectorHighlightOverlayEntry(controller, viewState)
-        entry.sync(frame(appRoot))
+        entry.sync(frame(appRoot).copy(inspectedSurfaces = surfaces))
         return entry
     }
 

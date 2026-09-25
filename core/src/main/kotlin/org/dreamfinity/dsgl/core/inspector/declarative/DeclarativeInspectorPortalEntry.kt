@@ -13,7 +13,6 @@ import org.dreamfinity.dsgl.core.dsl.ui
 import org.dreamfinity.dsgl.core.event.FocusManager
 import org.dreamfinity.dsgl.core.event.KeyCodes
 import org.dreamfinity.dsgl.core.event.MouseButton
-import org.dreamfinity.dsgl.core.event.collectHoverChain
 import org.dreamfinity.dsgl.core.font.FontRegistry
 import org.dreamfinity.dsgl.core.hooks.ComponentInstanceId
 import org.dreamfinity.dsgl.core.hooks.ComponentSnapshot
@@ -79,7 +78,6 @@ internal class DeclarativeInspectorPortalEntry(
     override val node: DOMNode = floatingPanel.node()
     private var viewportWidth: Int = 1
     private var viewportHeight: Int = 1
-    private var pendingScrollToSelection: Boolean = false
     private var lastBodyWidth: Int = -1
     private var lastBodyHeight: Int = -1
     private var pickConsumedDown: Boolean = false
@@ -131,10 +129,7 @@ internal class DeclarativeInspectorPortalEntry(
             floatingPanel.syncPanelRect(null)
             return
         }
-        if (pendingScrollToSelection) {
-            pendingScrollToSelection = false
-            scrollSelectedIntoView(inspectorBuild.root, viewState.selectedPath)
-        }
+        scrollToPendingTarget(inspectorBuild.root, viewState)
         if (layout.dragging) {
             applySplitterDrag(inspectorBuild.root, layout, frame.cursorX)
         }
@@ -276,7 +271,7 @@ internal class DeclarativeInspectorPortalEntry(
         val paths = inspectedTreeRows(trees, viewState.expandedPaths).map { it.path }
         val next = stepSelection(paths, viewState.selectedPath, delta) ?: return false
         selectElementAndSyncComponent(scene, viewState, next)
-        pendingScrollToSelection = true
+        viewState.scrollTargetPath = next
         return true
     }
 }
@@ -303,12 +298,11 @@ internal fun performInspectorPick(
     mouseX: Int,
     mouseY: Int,
 ): Boolean {
-    val root = scene.root ?: return false
-    val target = collectHoverChain(root, mouseX, mouseY).lastOrNull() ?: return false
-    val path = pathFromNode(root, target) ?: return false
-    viewState.expandedPaths = viewState.expandedPaths + ancestorPathsToReveal(path)
-    viewState.selectedPath = path
-    syncComponentSelection(scene, viewState, target.ownerComponent)
+    val picked = pickInspectedNode(scene.trees(), mouseX, mouseY) ?: return false
+    viewState.expandedPaths = viewState.expandedPaths + ancestorPathsToReveal(picked.path)
+    viewState.selectedPath = picked.path
+    viewState.scrollTargetPath = picked.path
+    syncComponentSelection(scene, viewState, picked.node.ownerComponent)
     viewState.hoveredPath = null
     viewState.pickActive = false
     return true
@@ -338,20 +332,16 @@ internal fun revealComponentInElements(
     viewState: InspectorViewState,
     component: ComponentSnapshot,
 ) {
-    val root = scene.root ?: return
     val id = component.instanceId ?: return
-    val node = primaryOwnedNode(root, id) ?: return
-    val path = pathFromNode(root, node) ?: return
-    viewState.expandedPaths = viewState.expandedPaths + ancestorPathsToReveal(path)
-    viewState.selectedPath = path
+    val owned = primaryOwnedInspectedNode(scene.trees(), id) ?: return
+    viewState.expandedPaths = viewState.expandedPaths + ancestorPathsToReveal(owned.path)
+    viewState.selectedPath = owned.path
+    viewState.scrollTargetPath = owned.path
     viewState.activeTab = InspectorTab.Elements
 }
 
-internal fun hoveredPathAt(scene: InspectorScene, mouseX: Int, mouseY: Int): String? {
-    val root = scene.root ?: return null
-    val target = collectHoverChain(root, mouseX, mouseY).lastOrNull() ?: return null
-    return pathFromNode(root, target)
-}
+internal fun hoveredPathAt(scene: InspectorScene, mouseX: Int, mouseY: Int): String? =
+    pickInspectedNode(scene.trees(), mouseX, mouseY)?.path
 
 internal fun updateInspectedScene(
     scene: InspectorScene,
@@ -391,10 +381,19 @@ private fun applySplitterDrag(root: DOMNode, layout: InspectorLayoutState, x: In
     }
 }
 
-private fun scrollSelectedIntoView(root: DOMNode, selectedPath: String?) {
-    val path = selectedPath ?: return
+/**
+ * Scrolls the tree to [InspectorViewState.scrollTargetPath] and drops the request. It stays pending while the tree
+ * pane or the row is not built yet - a pick or a reveal creates the row in the next rebuild - and a selection that has
+ * moved elsewhere cancels it.
+ */
+private fun scrollToPendingTarget(root: DOMNode, viewState: InspectorViewState) {
+    val target = viewState.scrollTargetPath ?: return
+    if (target != viewState.selectedPath) {
+        viewState.scrollTargetPath = null
+        return
+    }
     val pane = findNodeByKey(root, "dsgl-inspector-tree-pane") ?: return
-    val row = findNodeByKey(root, "row:$path") ?: return
+    val row = findNodeByKey(root, "row:$target") ?: return
     val scroll = pane.scrollContainerState()
     val newScrollY =
         scrollOffsetToReveal(
@@ -406,6 +405,7 @@ private fun scrollSelectedIntoView(root: DOMNode, selectedPath: String?) {
             maxScrollY = scroll.maxScrollY,
         )
     pane.setScrollOffsets(scroll.scrollX, newScrollY)
+    viewState.scrollTargetPath = null
 }
 
 private fun buildInspectorHeaderControls(controller: InspectorController): DOMNode =

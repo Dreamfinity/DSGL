@@ -80,6 +80,11 @@ internal class ModalPortalRootNode(
 ) : DOMNode(key) {
     override val styleType: String = "modal-portal-root"
 
+    init {
+        // Viewport-sized mount point for a portal's modal layers, and can stay mounted with none.
+        isSurfaceScaffold = true
+    }
+
     override fun measure(ctx: UiMeasureContext): Size =
         Size(
             width = StyleEngine.viewportWidthPx().coerceAtLeast(0),

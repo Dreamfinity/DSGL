@@ -28,6 +28,12 @@ class ApplicationPortalRootNode(
             }
         })
 
+    init {
+        // Both span the viewport: the root always, the tint while it is shown. Neither is content.
+        isSurfaceScaffold = true
+        debugTintNode.isSurfaceScaffold = true
+    }
+
     internal fun setViewportBounds(width: Int, height: Int) {
         viewportWidth = width.coerceAtLeast(0)
         viewportHeight = height.coerceAtLeast(0)

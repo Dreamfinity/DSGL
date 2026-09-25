@@ -80,6 +80,13 @@ internal class InspectorViewState {
 
     var hoveredPath: String? = null
 
+    /**
+     * A selection the Elements tree should scroll into view. It stays pending until that row has been built and laid
+     * out: a pick or a reveal expands collapsed ancestors, so the row only exists after the next rebuild. Dropped once
+     * the selection moves elsewhere.
+     */
+    var scrollTargetPath: String? = null
+
     var selectedComponentId: ComponentInstanceId? = null
 
     fun selectComponent(path: String?, id: ComponentInstanceId?) {
