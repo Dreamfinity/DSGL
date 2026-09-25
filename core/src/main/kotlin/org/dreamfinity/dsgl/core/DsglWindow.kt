@@ -96,21 +96,26 @@ abstract class DsglWindow : HookOwner() {
     }
 
     /**
-     * Host lifecycle hook: finalizes per-render hook runtime cleanup after [render].
+     * Host lifecycle hook: closes the hook render session after [render]. Dropping the hook state the render no longer
+     * uses waits for [commitRenderBuild] - or, when the host neither commits nor discards, the next
+     * [beginRenderBuild]. [discardRenderBuild] keeps that state.
      */
     fun endRenderBuild() {
         componentHookRuntime.endRender()
     }
 
     /**
-     * Host lifecycle hook: commits post-render hook side effects for the last successful tree commit.
+     * Host lifecycle hook: commits the last render - drops the hook state it no longer uses, then runs its effects -
+     * for the last successful tree commit.
      */
     fun commitRenderBuild() {
         componentHookRuntime.commitPostRenderEffects()
     }
 
     /**
-     * Host lifecycle hook: discards post-render hook side effects from an aborted/failed render attempt.
+     * Host lifecycle hook: discards an aborted/failed render attempt. Its effects do not run, the hook state it did
+     * not reach is kept, and the components and hooks it created are dropped again; values it wrote into existing
+     * state stay written.
      */
     fun discardRenderBuild() {
         componentHookRuntime.discardPostRenderEffects()

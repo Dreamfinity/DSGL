@@ -139,6 +139,8 @@ class ComponentHookRuntimeTests {
         render(runtime, owner) {
             listOf("z", "a").forEach { id -> withComponentInstance("row", key = id) { } }
         }
+        // A render's cleanup lands when it is committed, as the host does right after rendering.
+        runtime.commitPostRenderEffects()
         assertEquals(
             listOf("root", "row[key=z]", "row[key=a]"),
             runtime

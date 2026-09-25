@@ -81,7 +81,13 @@ The host controls hook session boundaries:
 - `commitRenderBuild()` on successful rebuild
 - `discardRenderBuild()` on failed/aborted rebuild
 
-This is the basis for DSGL effect semantics (commit-bound effects, discard-safe behaviour).
+This is the basis for DSGL effect semantics (commit-bound effects, discard-safe behaviour). Hook state cleanup is
+commit-bound too: the state a render did not reach - components it did not render, hooks a component no longer calls -
+is dropped when that render is committed, never when it is discarded. A discarded render instead drops what it created
+and keeps the rest, so when the render threw, the previous tree stays on screen with its components' state and effects
+intact. A render that is neither committed nor discarded gets its cleanup at the next `beginRenderBuild`. A hot-reload
+remount is the exception: it resets its subtree at once, and later rebuilds keep remounting on a changed hook until a
+hot-reload rebuild is committed.
 
 When hot-reload mode is active, hook signature mismatches can request subtree remount/reset instead of crashing the
 entire rebuild.

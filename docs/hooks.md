@@ -34,7 +34,15 @@ These rules are enforced by `ComponentHookRuntime` and tests:
 - Reusing the same hook path with a different kind/signature throws in normal runtime
 - In hot-reload mode, incompatible paths trigger subtree remount/reset instead of keeping stale hook state
 - Hook state/effects are dropped when that component subtree disappears from the DOM tree and reinitialized on
-  reappearance
+  reappearance - once the render it disappeared in is committed
+- A render the host discards - it threw, or a later step of the frame failed - does not drop the state of the
+  components it did not reach, nor the hooks a component had not reached yet: they keep their state and their running
+  effects. What the discarded render created - new components, new hooks - is dropped again. Values it already wrote
+  into existing state (for example `count = 5` executed before the failure) stay written
+- When the render itself threw, the host keeps showing its previous tree. When a step after reconcile failed, the new
+  tree is already on screen; the state it no longer uses is dropped at the next committed render
+- A hot-reload remount still resets its subtree immediately, even when that rebuild is discarded afterwards; until a
+  hot-reload rebuild is committed, later rebuilds keep remounting on a changed hook instead of failing on it
 
 ### Hooks inside modals
 
@@ -215,7 +223,8 @@ Caveats:
 
 - Effect body runs only after successful `commitRenderBuild()`.
 - Dependency-change cleanup runs before rerun.
-- If render is discarded/aborted, effect body and rerun cleanup do not run for that attempt.
+- If render is discarded/aborted, effect body and rerun cleanup do not run for that attempt, and effects of the
+  components that render did not reach keep running untouched.
 - Cleanup runs on subtree disappearance and on `disposeHookRuntime()`.
 
 ### `useEffectEveryCommit`

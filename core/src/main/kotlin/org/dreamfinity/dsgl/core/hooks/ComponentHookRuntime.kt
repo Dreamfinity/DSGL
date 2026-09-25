@@ -261,6 +261,8 @@ private class HookCompatibilityMismatchException(
 
 internal class ComponentHookContext(
     val componentId: ComponentInstanceId,
+    /** The render that created this context; a discarded render drops the contexts it created. */
+    val createdRenderEpoch: Long = -1L,
 ) {
     private val entriesByPath: MutableMap<HookPath, HookEntry> = linkedMapOf()
     private val claimedPathsThisRender: MutableSet<HookPath> = linkedSetOf()
@@ -273,15 +275,22 @@ internal class ComponentHookContext(
      * Position of this component in the current render's depth-first entry sequence. Component contexts are stored in
      * a map keyed by identity, whose iteration order is first-creation order and therefore says nothing about where a
      * component sits today - so devtools sorts on this to show the live tree instead. Paired with
-     * [lastVisitedRenderEpoch] because a context can outlive its render on the abort paths in `endRender`.
+     * [lastVisitedRenderEpoch] because a context the latest render did not visit keeps an older render's stamps until
+     * a commit evicts it - after a hot-reload remount abort, for example.
      */
     var lastEntryOrder: Int = -1
         private set
+
+    // The stamps a render overwrote, put back if that render is discarded.
+    private var previousVisitedRenderEpoch: Long = -1L
+    private var previousEntryOrder: Int = -1
 
     var renderCount: Long = 0L
         private set
 
     fun beginRender(renderEpoch: Long, entryOrder: Int) {
+        previousVisitedRenderEpoch = lastVisitedRenderEpoch
+        previousEntryOrder = lastEntryOrder
         lastVisitedRenderEpoch = renderEpoch
         lastEntryOrder = entryOrder
         renderCount += 1L
@@ -331,6 +340,15 @@ internal class ComponentHookContext(
             renderEpoch = renderEpoch,
             initializer = initializer,
         )
+    }
+
+    /** Undoes what a discarded render did to this context: its visit stamps and the entries it created. */
+    fun rollBackRender(renderEpoch: Long) {
+        entriesByPath.values.removeAll { entry -> entry.createdRenderEpoch == renderEpoch }
+        if (lastVisitedRenderEpoch == renderEpoch) {
+            lastVisitedRenderEpoch = previousVisitedRenderEpoch
+            lastEntryOrder = previousEntryOrder
+        }
     }
 
     fun cleanupUnvisitedEntries(renderEpoch: Long) {
@@ -476,6 +494,7 @@ internal class ComponentHookRuntime {
     )
 
     private data class PendingEffectCommitBatch(
+        val renderEpoch: Long,
         val visitedComponents: Set<ComponentInstanceId>,
         val registrationsInOrder: List<EffectRenderRegistration>,
     )
@@ -514,6 +533,11 @@ internal class ComponentHookRuntime {
     private var renderEpoch: Long = 0L
     private var renderActive: Boolean = false
     private var renderSessionMode: HookRenderSessionMode = HookRenderSessionMode.Normal
+
+    // Set by a hot-reload render and cleared by the next commit. A hot-reload render the host discards may not have
+    // reached every component whose hook signatures changed, and the renders after it run in normal mode - so they
+    // keep remounting on a mismatch, as a hot-reload render would, until one is committed.
+    private var hotReloadCommitPending: Boolean = false
     private var renderAbortedByHotReloadRemount: Boolean = false
     private val windowSubclassCacheByClassName: MutableMap<String, Boolean> = linkedMapOf()
     private var currentInferenceLeafCallSite: HookCallSite? = null
@@ -528,9 +552,15 @@ internal class ComponentHookRuntime {
 
     fun beginRender(owner: Any, sessionMode: HookRenderSessionMode = HookRenderSessionMode.Normal) {
         ensureNotActiveRender()
+        // A host is meant to commit or discard every render. One that did neither still gets that render's state
+        // cleanup here - as it always did at the end of the render - so hook state cannot grow without bound.
+        pendingEffectCommitBatch?.let { unresolved -> dropStateNotVisitedIn(unresolved.renderEpoch) }
         pendingEffectCommitBatch = null
         renderActive = true
         renderSessionMode = sessionMode
+        if (sessionMode == HookRenderSessionMode.HotReload) {
+            hotReloadCommitPending = true
+        }
         renderAbortedByHotReloadRemount = false
         renderEpoch += 1L
         if (profilingEnabled) {
@@ -546,7 +576,7 @@ internal class ComponentHookRuntime {
         componentEntryCounterThisRender = 0
 
         val rootId = ComponentInstanceId.root(owner)
-        val rootContext = contextsByComponent.getOrPut(rootId) { ComponentHookContext(rootId) }
+        val rootContext = contextsByComponent.getOrPut(rootId) { ComponentHookContext(rootId, renderEpoch) }
         rootContext.beginRender(renderEpoch, componentEntryCounterThisRender++)
         enteredComponentIdsThisRender.add(rootId)
         componentStack.addLast(
@@ -587,22 +617,12 @@ internal class ComponentHookRuntime {
             )
         }
 
-        contextsByComponent.values.forEach { context ->
-            if (context.lastVisitedRenderEpoch == renderEpoch) {
-                context.cleanupUnvisitedEntries(renderEpoch)
-            }
-        }
-
-        val iterator = contextsByComponent.entries.iterator()
-        while (iterator.hasNext()) {
-            val contextEntry = iterator.next()
-            if (contextEntry.value.lastVisitedRenderEpoch != renderEpoch) {
-                iterator.remove()
-            }
-        }
-
+        // State the render did not reach is dropped when the render is committed - or, if the host neither commits nor
+        // discards it, at the next beginRender. A render the host discards drops none of it: the components it did
+        // not reach keep their state. See [commitPostRenderEffects] and [discardPostRenderEffects].
         pendingEffectCommitBatch =
             PendingEffectCommitBatch(
+                renderEpoch = renderEpoch,
                 visitedComponents = enteredComponentIdsThisRender.toSet(),
                 registrationsInOrder = renderEffectRegistrations.values.toList(),
             )
@@ -630,16 +650,53 @@ internal class ComponentHookRuntime {
         )
     }
 
+    /**
+     * Commits the last render: drops the hook state it did not reach - components it did not render, and hooks a
+     * rendered component no longer calls - then runs its effects, cleaning up those of the components it dropped.
+     */
     fun commitPostRenderEffects() {
         ensureNotActiveRender()
         val pending = pendingEffectCommitBatch ?: return
         pendingEffectCommitBatch = null
+        hotReloadCommitPending = false
+        dropStateNotVisitedIn(pending.renderEpoch)
         applyEffectCommitBatch(pending)
     }
 
+    /**
+     * Discards the last render: its effects do not run, the hook state it did not reach is kept, and what it created -
+     * components and hooks that did not exist before it - is dropped again. Values it wrote into existing state stay.
+     */
     fun discardPostRenderEffects() {
         ensureNotActiveRender()
+        val discarded = pendingEffectCommitBatch ?: return
         pendingEffectCommitBatch = null
+        val iterator = contextsByComponent.values.iterator()
+        while (iterator.hasNext()) {
+            val context = iterator.next()
+            if (context.createdRenderEpoch == discarded.renderEpoch) {
+                iterator.remove()
+            } else {
+                context.rollBackRender(discarded.renderEpoch)
+            }
+        }
+    }
+
+    private fun dropStateNotVisitedIn(epoch: Long) {
+        contextsByComponent.values.forEach { context ->
+            if (context.lastVisitedRenderEpoch == epoch) {
+                context.cleanupUnvisitedEntries(epoch)
+            }
+        }
+        val iterator = contextsByComponent.entries.iterator()
+        while (iterator.hasNext()) {
+            if (iterator
+                    .next()
+                    .value.lastVisitedRenderEpoch != epoch
+            ) {
+                iterator.remove()
+            }
+        }
     }
 
     fun disposeAll() {
@@ -647,6 +704,7 @@ internal class ComponentHookRuntime {
             throw HookUsageException("Cannot dispose hook runtime during an active render session.")
         }
         pendingEffectCommitBatch = null
+        hotReloadCommitPending = false
         runCommittedEffectCleanupForSubtree(
             root = null,
             reason = "component runtime disposal",
@@ -927,8 +985,9 @@ internal class ComponentHookRuntime {
      * survives a sibling reorder keeps its original slot and the tree stops matching the screen. Sorting by
      * [ComponentHookContext.lastEntryOrder] restores the depth-first order the render actually took, and
      * `orderComponentsDepthFirst` preserves it because it groups children in input order. The epoch is the primary
-     * key because `endRender` skips its eviction sweep when a render aborts for a hot-reload remount or throws inside
-     * a component scope, which can leave a context carrying a stamp from an older render.
+     * key because contexts are evicted only when a render is committed, so one the latest render did not visit -
+     * after a hot-reload remount abort, for example - still carries an older render's stamp. A discarded render puts
+     * back the stamps it overwrote, so the tree keeps the order of the tree on screen.
      *
      * Entry order equals DOM order wherever DOM order is defined, and is the only order available for the component
      * frames that emit no DOM at all - the drag-and-drop hooks each open one.
@@ -1043,7 +1102,7 @@ internal class ComponentHookRuntime {
         }
 
     private fun handleCompatibilityMismatch(mismatch: HookCompatibilityMismatch): Nothing {
-        if (renderSessionMode != HookRenderSessionMode.HotReload) {
+        if (renderSessionMode != HookRenderSessionMode.HotReload && !hotReloadCommitPending) {
             throw HookUsageException(mismatch.runtimeErrorMessage())
         }
         resetComponentSubtree(mismatch.componentId)
@@ -1445,7 +1504,7 @@ internal class ComponentHookRuntime {
                 "Duplicate component identity '${childId.debugPath()}' in a single render pass.",
             )
         }
-        val childContext = contextsByComponent.getOrPut(childId) { ComponentHookContext(childId) }
+        val childContext = contextsByComponent.getOrPut(childId) { ComponentHookContext(childId, renderEpoch) }
         childContext.beginRender(renderEpoch, componentEntryCounterThisRender++)
         val childFrame =
             ComponentFrame(
