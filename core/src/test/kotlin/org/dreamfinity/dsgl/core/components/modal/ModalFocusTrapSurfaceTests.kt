@@ -4,6 +4,7 @@ import org.dreamfinity.dsgl.core.DomTree
 import org.dreamfinity.dsgl.core.components.modal.internal.ModalPortalSessionStore
 import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.dom.applyParent
+import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
 import org.dreamfinity.dsgl.core.dom.elements.InputType
 import org.dreamfinity.dsgl.core.dom.layout.UiMeasureContext
 import org.dreamfinity.dsgl.core.dsl.input
@@ -25,15 +26,17 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
  * A modal's focus trap keeps focus from wandering to what the modal covers - and only that.
  *
- * Each frame, committing an open modal pulls focus back into its dialog when it is outside. Before, that included focus
- * held by a surface above the application's, such as an inspector field: the field lost focus every frame, so the
- * inspector could not edit anything while such a modal was open, and what the user typed went into the modal's input.
+ * A trapping modal clears, on every frame, focus the page it covers holds - it never moves focus into itself (`E2-26`).
+ * Before `E2-20` it pulled focus into its dialog from anywhere, including a surface above the application's, such as an
+ * inspector field: the field lost focus every frame, so the inspector could not edit anything while such a modal was
+ * open. Opening and closing a modal leave such a field alone too.
  *
  * Driven through a real `SystemPortalHost` with the inspector open, and a real `ApplicationPortalHost` holding the
  * modal, rendered in the order a screen renders them.
@@ -57,6 +60,8 @@ class ModalFocusTrapSurfaceTests {
     @AfterTest
     fun cleanup() {
         FocusManager.clearFocus()
+        // Three tests point the process-wide fallback root at their page, as a screen does; leave it at nothing.
+        FocusManager.setFallbackFocusRoot(ContainerNode(stackLayout = false, key = "focus.trap.after"))
         StyleEngine.clearAllInspectorOverrides()
         EventBus.run {
             trees.forEach { tree ->
@@ -73,7 +78,7 @@ class ModalFocusTrapSurfaceTests {
     fun `a modal does not take focus back from an inspector field`() {
         val tree = pageWithModal()
         frame(tree)
-        assertSame(modalInput(), FocusManager.focusedNode(), "seed: the modal took focus when it opened")
+        assertNull(FocusManager.focusedNode(), "seed: the modal focused nothing when it opened")
         val field = inspectorField()
 
         FocusManager.requestFocus(field)
@@ -100,7 +105,7 @@ class ModalFocusTrapSurfaceTests {
     }
 
     @Test
-    fun `a modal still takes focus back from the page behind it`() {
+    fun `a trapping modal clears focus left on the page behind it`() {
         // The behaviour the trap exists for must survive the exception for higher surfaces.
         val tree = pageWithModal()
         frame(tree)
@@ -108,20 +113,81 @@ class ModalFocusTrapSurfaceTests {
         FocusManager.requestFocus(pageInput(tree))
         frame(tree)
 
-        assertSame(modalInput(), FocusManager.focusedNode(), "focus on the covered page goes back into the modal")
+        assertNull(FocusManager.focusedNode(), "focus on the covered page is cleared, not moved into the modal")
     }
 
     @Test
-    fun `a modal that opens takes focus once, even from an inspector field`() {
-        // Opening a modal is an application action that moves focus into it; only the per-frame trap yields.
+    fun `an opening modal leaves an inspector field focused`() {
         val tree = pageWithModal()
         tree.render(ctx, WIDTH, HEIGHT)
         systemFrame(tree)
-        FocusManager.requestFocus(inspectorField())
+        val field = inspectorField()
+        FocusManager.requestFocus(field)
 
         portalHost.render(ctx, WIDTH, HEIGHT)
 
-        assertSame(modalInput(), FocusManager.focusedNode(), "the opening modal focuses its dialog")
+        assertSame(field, FocusManager.focusedNode(), "the inspector sits above the modal; opening it takes nothing")
+    }
+
+    @Test
+    fun `closing a modal leaves an inspector field focused`() {
+        // The modal opened over a focused page field, so closing it would give that field focus back - but the user
+        // has moved on to the inspector since.
+        val tree = pageWithModal(modals = emptyList())
+        FocusManager.setFallbackFocusRoot(tree.root) // as the screen does, so a restore can find the page field
+        frame(tree)
+        FocusManager.requestFocus(pageInput(tree))
+        reconcile(tree, pageWithModal())
+        frame(tree)
+        val field = inspectorField()
+        FocusManager.requestFocus(field)
+
+        reconcile(tree, pageWithModal(modals = emptyList()))
+        frame(tree)
+        frame(tree)
+
+        assertSame(field, FocusManager.focusedNode())
+    }
+
+    @Test
+    fun `a modal opened over an inspector field does not give it focus back on closing`() {
+        // Focus is given back by key. A remembered inspector field would be looked up on the page, where a node that
+        // happens to share its key - here a page field keyed like the box-model field - would take the focus.
+        val tree = pageWithModal(modals = emptyList(), twinKey = INSPECTOR_FIELD)
+        FocusManager.setFallbackFocusRoot(tree.root)
+        frame(tree)
+        FocusManager.requestFocus(inspectorField())
+        reconcile(tree, pageWithModal(modals = listOf(inputModal(trapFocus = false)), twinKey = INSPECTOR_FIELD))
+        frame(tree)
+        val page = pageInput(tree)
+        FocusManager.requestFocus(page)
+
+        reconcile(tree, pageWithModal(modals = emptyList(), twinKey = INSPECTOR_FIELD))
+        frame(tree)
+        frame(tree)
+
+        assertSame(page, FocusManager.focusedNode(), "nothing was remembered, so nothing is restored")
+    }
+
+    @Test
+    fun `closing a stacked modal leaves an inspector field focused`() {
+        // The lower modal's input was focused when the upper one opened; closing the upper one would give it back.
+        val lower = inputModal()
+        val upper = ModalSpec(key = "modal.upper") { _ -> input(InputType.Text(value = ""), { key = "focus.trap.upper.input" }) }
+        val tree = pageWithModal(modals = listOf(lower))
+        FocusManager.setFallbackFocusRoot(tree.root)
+        frame(tree)
+        FocusManager.requestFocus(portalHost.modalPortal.debugFindNodeByKey(MODAL_INPUT) ?: error("modal input missing"))
+        reconcile(tree, pageWithModal(modals = listOf(lower, upper)))
+        frame(tree)
+        val field = inspectorField()
+        FocusManager.requestFocus(field)
+
+        reconcile(tree, pageWithModal(modals = listOf(lower)))
+        frame(tree)
+        frame(tree)
+
+        assertSame(field, FocusManager.focusedNode())
     }
 
     @Test
@@ -135,17 +201,23 @@ class ModalFocusTrapSurfaceTests {
         assertFalse(PlainNode("detached").isOnSurfaceAbove(applicationPortal), "a tree no surface root claims")
     }
 
-    private fun pageWithModal(): DomTree =
+    private fun pageWithModal(modals: List<ModalSpec> = listOf(inputModal()), twinKey: String? = null): DomTree =
         ui {
-            modalPortal(modals = listOf(inputModal()), key = PORTAL) {
+            modalPortal(modals = modals, key = PORTAL) {
                 input(InputType.Text(value = ""), { key = PAGE_INPUT })
+                if (twinKey != null) input(InputType.Text(value = ""), { key = twinKey })
             }
         }.also { trees += it }
 
-    private fun inputModal(): ModalSpec =
-        ModalSpec(key = "modal.trap") { _ ->
+    private fun inputModal(trapFocus: Boolean = true): ModalSpec =
+        ModalSpec(key = "modal.trap", trapFocus = trapFocus) { _ ->
             input(InputType.Text(value = ""), { key = MODAL_INPUT })
         }
+
+    private fun reconcile(tree: DomTree, next: DomTree) {
+        val result = tree.reconcileWith(next)
+        EventBus.run { result.detachedRoots.forEach { it.clearListenersDeep() } }
+    }
 
     private fun frame(tree: DomTree) {
         tree.render(ctx, WIDTH, HEIGHT)
@@ -170,8 +242,6 @@ class ModalFocusTrapSurfaceTests {
         val inspector = systemHost.debugEntryNode(SystemPortalEntryId.Inspector) ?: error("inspector entry missing")
         return findNode(inspector, INSPECTOR_FIELD) ?: error("inspector field $INSPECTOR_FIELD missing")
     }
-
-    private fun modalInput(): DOMNode = findNode(portalHost.inspectableRoot, MODAL_INPUT) ?: error("modal input missing")
 
     private fun pageInput(tree: DomTree): DOMNode = findNode(tree.root, PAGE_INPUT) ?: error("page input missing")
 

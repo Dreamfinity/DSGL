@@ -42,8 +42,15 @@ internal object ModalPortalSessionStore {
         val previousKeys = state.previousKeys
 
         val openedKeys = currentKeys.filter { it !in previousKeys }
+        // Focus on a surface above the modals - the inspector - is never the modal's to take, so it is not remembered
+        // for giving back either.
+        val focusBehind =
+            FocusManager
+                .focusedNode()
+                ?.takeUnless(::isOnHigherSurface)
+                ?.key
         openedKeys.forEach { openedKey ->
-            state.restoreFocusByModalKey[openedKey] = FocusManager.focusedNode()?.key
+            state.restoreFocusByModalKey[openedKey] = focusBehind
         }
 
         val currentKeySet = currentKeys.toHashSet()
@@ -80,7 +87,16 @@ internal object ModalPortalSessionStore {
             }
     }
 
-    fun onCommit(portalKey: String, modals: List<ModalSpec>, focusRoot: DOMNode? = null) {
+    /**
+     * Commits [portalKey]'s modals. [portalsAbove] lists the modal portals painted above this one, which only the
+     * portal host knows; null - the page tree's own commit - restores focus and leaves the rest to the host's commit.
+     */
+    fun onCommit(
+        portalKey: String,
+        modals: List<ModalSpec>,
+        focusRoot: DOMNode? = null,
+        portalsAbove: Collection<String>? = null,
+    ) {
         val state = states[portalKey] ?: return
         val topMost = modals.lastOrNull()
 
@@ -91,7 +107,7 @@ internal object ModalPortalSessionStore {
             return
         }
 
-        commitWithActiveModal(portalKey, state, topMost, focusRoot)
+        commitWithActiveModal(portalKey, state, topMost, focusRoot, portalsAbove)
     }
 
     fun registerPortalTemplate(portalKey: String, root: ModalPortalRootNode) {
@@ -110,9 +126,9 @@ internal object ModalPortalSessionStore {
             }
         }
 
-    fun commitPortal(portalKey: String, focusRoot: DOMNode) {
+    fun commitPortal(portalKey: String, focusRoot: DOMNode, portalsAbove: Collection<String>) {
         val state = states[portalKey] ?: return
-        onCommit(portalKey, state.currentModals, focusRoot)
+        onCommit(portalKey, state.currentModals, focusRoot, portalsAbove)
     }
 
     fun portalSnapshots(): List<PortalSnapshot> =
@@ -148,6 +164,18 @@ internal object ModalPortalSessionStore {
     }
 
     fun dialogKey(portalKey: String, modalKey: String): String = "$portalKey.modal.$modalKey.dialog"
+
+    /**
+     * Whether the focused node is inside the top dialog of an open modal portal - of any, or of those in [portalKeys].
+     * Keys go to such an input first; a modal leaves focus in its own top dialog, and in those of portals painted
+     * above it, alone.
+     */
+    fun isFocusWithinOpenTopDialog(portalKeys: Collection<String>? = null): Boolean =
+        states.entries.any { (portalKey, state) ->
+            if (portalKeys != null && portalKey !in portalKeys) return@any false
+            val top = state.currentModals.lastOrNull() ?: return@any false
+            FocusManager.isFocusWithinSubtree(dialogKey(portalKey, top.key))
+        }
 }
 
 private fun clearTemplateOwnedListeners(root: DOMNode) {
@@ -178,6 +206,11 @@ private fun isOwnedByTemplateRoot(root: DOMNode, node: DOMNode): Boolean {
 private fun commitWithoutActiveModal(state: ModalPortalState, focusRoot: DOMNode?): Boolean {
     val restoreKey = state.pendingRestoreFocusKey
     if (restoreKey != null) {
+        if (isFocusOnHigherSurface()) {
+            // The user moved on to the inspector while the modal was open; giving focus back would take it away.
+            state.pendingRestoreFocusKey = null
+            return state.previousKeys.isEmpty()
+        }
         val restored = requestFocusByKey(restoreKey, focusRoot)
         if (restored || focusRoot != null) {
             state.pendingRestoreFocusKey = null
@@ -189,50 +222,57 @@ private fun commitWithoutActiveModal(state: ModalPortalState, focusRoot: DOMNode
     return state.previousKeys.isEmpty()
 }
 
+/**
+ * A modal never moves focus into itself: the user picks the control. It only clears focus that what it covers holds -
+ * the page, a modal below it - once when it becomes the top modal, and on every frame while it traps focus, so keys
+ * cannot reach what it covers. Nothing focused is left alone, and so is focus in its own top dialog, in the top dialog
+ * of a portal painted above it, or on a surface above the modals.
+ */
 private fun commitWithActiveModal(
     portalKey: String,
     state: ModalPortalState,
     topMost: ModalSpec,
     focusRoot: DOMNode?,
+    portalsAbove: Collection<String>?,
 ) {
     restorePendingFocus(state, focusRoot)
+    val above = portalsAbove ?: return
 
-    val topDialogKey = ModalPortalSessionStore.dialogKey(portalKey, topMost.key)
-    val needsFocusOnTop = state.pendingFocusDialogKey == topDialogKey
-    val focusOutsideTop = !FocusManager.isFocusWithinSubtree(topDialogKey)
-    // The trap keeps focus from wandering to what the modal covers. Focus a higher surface holds - the inspector, the
-    // colour picker, Debug UI - is not the modal's to take back: taking it every frame would make those unusable.
-    val focusOnHigherSurface =
-        FocusManager.focusedNode()?.isOnSurfaceAbove(ScreenDomainSurfaces.ApplicationPortal) == true
-    val shouldFocusTop = needsFocusOnTop || (topMost.trapFocus && focusOutsideTop && !focusOnHigherSurface)
-    val focusedTop = !shouldFocusTop || focusTopDialog(topDialogKey, focusRoot)
-    if (needsFocusOnTop && focusedTop) {
+    val becameTop = state.pendingFocusDialogKey == ModalPortalSessionStore.dialogKey(portalKey, topMost.key)
+    if (becameTop || topMost.trapFocus) {
+        clearFocusCoveredByModal(uncovered = above + portalKey)
+    }
+    if (becameTop) {
         state.pendingFocusDialogKey = null
     }
 }
 
+private fun clearFocusCoveredByModal(uncovered: Collection<String>) {
+    val focused = FocusManager.focusedNode() ?: return
+    if (ModalPortalSessionStore.isFocusWithinOpenTopDialog(uncovered)) return
+    if (isOnHigherSurface(focused)) return
+    FocusManager.clearFocus()
+}
+
 private fun restorePendingFocus(state: ModalPortalState, focusRoot: DOMNode?) {
     val restoreKey = state.pendingRestoreFocusKey ?: return
+    if (isFocusOnHigherSurface()) {
+        state.pendingRestoreFocusKey = null
+        return
+    }
     val restored = requestFocusByKey(restoreKey, focusRoot)
     if (restored || focusRoot != null) {
         state.pendingRestoreFocusKey = null
     }
 }
 
-private fun focusTopDialog(topDialogKey: String, focusRoot: DOMNode?): Boolean =
-    requestFocusFirstInSubtree(topDialogKey, focusRoot) || requestFocusByKey(topDialogKey, focusRoot)
+private fun isFocusOnHigherSurface(): Boolean = FocusManager.focusedNode()?.let(::isOnHigherSurface) == true
+
+private fun isOnHigherSurface(node: DOMNode): Boolean = node.isOnSurfaceAbove(ScreenDomainSurfaces.ApplicationPortal)
 
 private fun requestFocusByKey(key: Any?, focusRoot: DOMNode?): Boolean =
     if (focusRoot != null) {
         FocusManager.requestFocusByKey(focusRoot, key) || FocusManager.requestFocusByKey(key)
     } else {
         FocusManager.requestFocusByKey(key)
-    }
-
-private fun requestFocusFirstInSubtree(rootKey: Any?, focusRoot: DOMNode?): Boolean =
-    if (focusRoot != null) {
-        FocusManager.requestFocusFirstInSubtree(focusRoot, rootKey) ||
-            FocusManager.requestFocusFirstInSubtree(rootKey)
-    } else {
-        FocusManager.requestFocusFirstInSubtree(rootKey)
     }

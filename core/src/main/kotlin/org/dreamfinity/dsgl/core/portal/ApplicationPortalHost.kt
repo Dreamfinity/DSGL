@@ -212,7 +212,8 @@ fun ApplicationPortalHost.handlePortalKeyDownBeforeDom(keyCode: Int, keyChar: Ch
 
 fun ApplicationPortalHost.handlePortalKeyDownAfterDom(keyCode: Int, keyChar: Char): Boolean =
     applicationSelectPortal.handleKeyDown(keyCode, keyChar) ||
-        contextMenuPortal.handleKeyDown(keyCode)
+        contextMenuPortal.handleKeyDown(keyCode) ||
+        modalPortal.handleStrayKeyDown()
 
 fun ApplicationPortalHost.handlePortalKeyUpBeforeDom(keyCode: Int, keyChar: Char): Boolean =
     applicationColorPickerPortal.handleKeyUp(keyCode, keyChar)

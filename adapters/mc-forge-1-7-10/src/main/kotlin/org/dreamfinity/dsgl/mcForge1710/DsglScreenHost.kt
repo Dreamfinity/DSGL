@@ -953,6 +953,11 @@ abstract class DsglScreenHost(
             mc.dispatchKeypresses()
             return true
         }
+        // TODO(Veritaris): remove this handling from production build
+        if (keyCode == Keyboard.KEY_F6) {
+            StyleEngine.forceReloadStylesheets()
+            requestRebuild("style reload")
+        }
         if (keyCode == Keyboard.KEY_F10) {
             val demoAnchorX = if (lastMoveX == Int.MIN_VALUE) inspectorMouseX else lastMoveX
             val demoAnchorY = if (lastMoveY == Int.MIN_VALUE) inspectorMouseY else lastMoveY
@@ -1461,11 +1466,6 @@ abstract class DsglScreenHost(
     }
 
     private fun dispatchApplicationRootKeyDown(keyCode: Int, keyChar: Char) {
-        // TODO(Veritaris): remove this handling from production build
-        if (keyCode == Keyboard.KEY_F6) {
-            StyleEngine.forceReloadStylesheets()
-            requestRebuild("style reload")
-        }
         if (pressedKeys.add(keyCode)) {
             val downEvent = dispatchFocusedApplicationRootKeyDown(keyCode, keyChar)
             if (!downEvent.cancelled && keyCode == Keyboard.KEY_ESCAPE && downEvent.target != null) {
@@ -1807,6 +1807,10 @@ abstract class DsglScreenHost(
     internal fun debugPendingCleanupCount(): Int = pendingCleanupRoots.size
 
     internal fun debugInspectorForTests(): InspectorController = inspector
+
+    /** The surfaces' key dispatch, in input-priority order; the name of the result. */
+    internal fun debugDomainKeyDownForTests(keyCode: Int, keyChar: Char): String =
+        dispatchDomainKeyDown(keyCode, keyChar).name
 
     /** The Minecraft-free part of [initGui]: whether this init opens the screen or resumes it. */
     internal fun debugOpenOrResumeScreenForTests() {

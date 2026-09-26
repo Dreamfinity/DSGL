@@ -69,13 +69,12 @@ internal class ModalPortalController {
     }
 
     fun commitActivePortals() {
-        portalHost
-            .entriesInPaintOrder()
-            .filterIsInstance<ModalPortalEntry>()
-            .forEach { entry ->
-                entry.syncProtectedDialogBounds()
-                ModalPortalSessionStore.commitPortal(entry.portalKey, entry.root)
-            }
+        val entries = portalHost.entriesInPaintOrder().filterIsInstance<ModalPortalEntry>()
+        entries.forEachIndexed { index, entry ->
+            entry.syncProtectedDialogBounds()
+            val portalsAbove = entries.subList(index + 1, entries.size).map { it.portalKey }
+            ModalPortalSessionStore.commitPortal(entry.portalKey, entry.root, portalsAbove)
+        }
     }
 
     fun hasActivePortal(): Boolean = entriesByPortalKey.values.any { entry -> entry.state.active }
@@ -120,7 +119,7 @@ internal class ModalPortalController {
         }
         clearDomPointerState()
         if (result.consumed) {
-            (result.entry as? ModalPortalEntry)?.requestFocusForOutsidePointer()
+            (result.entry as? ModalPortalEntry)?.blurForOutsidePointer()
             pendingPolicyPointerSequence =
                 PendingPolicyPointerSequence(
                     button = button,
@@ -185,7 +184,7 @@ internal class ModalPortalController {
         val result = portalHost.evaluateOutsidePointerDown(mouseX, mouseY) ?: return false
         if (result.consumed) {
             if (result.region == PortalPointerRegion.OutsideEntry) {
-                (result.entry as? ModalPortalEntry)?.requestFocusForOutsidePointer()
+                (result.entry as? ModalPortalEntry)?.blurForOutsidePointer()
             }
             pendingPolicyPointerSequence =
                 PendingPolicyPointerSequence(
@@ -196,10 +195,25 @@ internal class ModalPortalController {
         return result.consumed
     }
 
-    fun handleKeyDown(keyCode: Int, keyChar: Char): Boolean =
-        portalHost.dispatchInput {
+    /**
+     * Keys before the DOM. Focus inside an open dialog takes the key first: the DOM router gives it to the focused
+     * input, whose Escape blurs it. Only then does an Escape reach the modal - a `keyboard` modal closes, any other
+     * swallows it. Decided here, for every portal at once, so a lower portal cannot close its modal on an Escape the
+     * top one's input should have had.
+     */
+    fun handleKeyDown(keyCode: Int, keyChar: Char): Boolean {
+        if (ModalPortalSessionStore.isFocusWithinOpenTopDialog()) return false
+        return portalHost.dispatchInput {
             it.handleKeyDown(keyCode, keyChar)
         }
+    }
+
+    /**
+     * Keys nothing took, after the DOM and the popups: with a modal open and nothing focused, a typed key has no one to
+     * go to in the modal and must not reach the page behind it, which stays as inert as it is to the pointer.
+     */
+    fun handleStrayKeyDown(): Boolean =
+        FocusManager.focusedNode() == null && entriesByPortalKey.values.any { entry -> entry.showsModal }
 
     internal fun debugActivePortalEntryIds(): List<String> = portalHost.entriesInPaintOrder().map { it.state.id.value }
 
@@ -356,11 +370,13 @@ private class ModalPortalEntry(
         state.updateProtectedBounds(listOfNotNull(dialog?.bounds))
     }
 
-    fun requestFocusForOutsidePointer() {
-        val topMost = topMostModal ?: return
-        if (!topMost.trapFocus) return
-        FocusManager.requestFocusFirstInSubtree(ModalPortalSessionStore.dialogKey(portalKey, topMost.key))
+    /** A press outside the dialog is a press outside the focused input: it blurs it, as anywhere else. */
+    fun blurForOutsidePointer() {
+        FocusManager.blurFocusWithin(root)
     }
+
+    val showsModal: Boolean
+        get() = state.active && topMostModal != null
 
     fun detach() {
         root.parent

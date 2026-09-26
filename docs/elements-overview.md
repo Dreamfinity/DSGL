@@ -318,7 +318,12 @@ fun UiScope.modalSample() {
 
 Caveats:
 
-- modal focus restore/trap/topmost handling is portal-session-managed and tested (`ModalPortalSessionStoreTests`).
+- a modal focuses nothing when it opens; the user picks the control. It clears focus left on the page behind it -
+  once when it becomes the top modal, and on every frame while `trapFocus` is set - and never moves focus into itself.
+  `restoreFocus` gives focus back to what held it when the modal opened.
+- Escape goes to a focused input in the modal first, which blurs it; the next Escape closes a `keyboard` modal and is
+  swallowed by one with `keyboard = false`. With nothing focused, other typed keys are swallowed too, so the page
+  behind stays inert. A press on the backdrop blurs a focused input.
 - `ModalSpec.key` must be unique among a portal's open modals; `modalPortal` throws `IllegalArgumentException` on a
   duplicate.
 - each open modal is its own component, `modal[<ModalSpec.key>]` under `modalPortal[<key>]`: the hooks its content

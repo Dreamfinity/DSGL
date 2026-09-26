@@ -33,6 +33,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ModalPortalKeyboardRegressionTests {
@@ -370,7 +371,7 @@ class ModalPortalKeyboardRegressionTests {
     }
 
     @Test
-    fun `modal portal keeps topmost focus request on portalHost commit`() {
+    fun `opening a modal over a focused page field focuses nothing`() {
         val hostKey = "tests.modal.portal.portal.focus"
         val current = buildTreeWithContentInput(hostKey, emptyList())
         trees += current
@@ -386,7 +387,8 @@ class ModalPortalKeyboardRegressionTests {
         portalHosts += portalHost
         portalHost.render(measureContext, 320, 180)
 
-        assertEquals("modal.input", FocusManager.focusedNode()?.key)
+        // The page field is behind the modal now, and the modal leaves the choice of its input to the user.
+        assertNull(FocusManager.focusedNode())
     }
 
     @Test

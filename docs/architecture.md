@@ -248,7 +248,8 @@ keys and Enter reach the field being edited instead of moving the tree selection
 
 Escape with nothing focused closes one thing at a time, topmost first, following the surface order. On the System
 portal, the inspector's colour picker closes itself, and an armed pick is cancelled. Anything else goes on down, so an
-Application-portal modal or menu still gets it first. Only an Escape that no surface claims reaches the screen host's close
+Application-portal modal or menu still gets it first. A focused input inside a modal comes before the modal: its Escape
+blurs it, like any focused input's, and only the next one reaches the modal. Only an Escape that no surface claims reaches the screen host's close
 point, and there an open inspector is closed instead of the screen, because closing the screen clears every inspector
 edit.
 
@@ -271,16 +272,24 @@ Modal pointer-down containment, backdrop dismissal, consume-only static backdrop
 generic portal-entry policies. The screen coordinator also preserves higher-surface pointer sequence ownership so a
 portal-consumed backdrop press cannot release into an Application root click after modal state changes.
 `ModalPortalSessionStore` owns the modal-specific stack/focus/trap/restore session state as a bounded implementation
-detail, with focus restore/trap requests scoped to the modal portal DOM root where available.
+detail, with focus restores scoped to the modal portal DOM root where available.
 
-A modal's focus trap keeps focus from wandering to what the modal covers, and only that. Each frame it pulls focus back
-into the top dialog, unless the focused node sits under the System portal root or the Debug root - an inspector field,
-the colour picker's inputs. Those two roots name their surface through `DomainSurfaceRoot`; Application trees are
-unclaimed on purpose. **Any tree above the Application portal that can hold focusable controls must have a root that
-implements `DomainSurfaceRoot`** - including a future Debug-portal entry, whose node is the top of its own tree - or an
-open modal will take its focus every frame. Only the per-frame trap yields: when a modal opens, when the top modal
-changes (one stacked on top, or the top one closing), and when focus is restored as the last modal closes, focus moves
-once, whatever holds it.
+A modal never moves focus into itself: the user picks the control, and nothing focused is a valid state inside a
+modal. What it does is keep focus off the page it covers. When a modal becomes the top one - opened, or stacked on
+another - it clears focus held anywhere behind it; a modal with `trapFocus` does the same on every frame. Focus is
+only ever cleared, never moved in, and three places are left alone: its own top dialog and those of modal portals
+painted above it (a modal covers the modals of portals below it, as it covers the page); a node under the System portal
+root or the Debug root - an inspector field, the colour picker's inputs; and nothing focused. Those two roots name their surface through
+`DomainSurfaceRoot`; Application trees are unclaimed on purpose. **Any tree above the Application portal that can hold
+focusable controls must have a root that implements `DomainSurfaceRoot`** - including a future Debug-portal entry,
+whose node is the top of its own tree - or an open modal will clear its focus. Closing a modal gives focus back to what
+held it when the modal opened (`restoreFocus`), except that focus on a higher surface is neither remembered nor taken.
+
+A press on a modal's backdrop blurs an input focused in it, as a press outside an input does anywhere. Keys follow the
+same rule as everywhere else: focus inside the top dialog gets them first, so an input there takes its Escape and
+blurs. Any other Escape reaches the modal - a `keyboard` modal closes, one with `keyboard = false` swallows it - and
+any other key typed with nothing focused is swallowed by the Application portal after its DOM and popups had their turn,
+so the page behind a modal stays as inert to the keyboard as it is to the pointer.
 
 Inspector and system color picker UI are system portal entries. They keep system style isolation and may still use
 system-domain manual dispatch plus DOM fallback internally where native Inspector/color-picker DOM editing requires it.

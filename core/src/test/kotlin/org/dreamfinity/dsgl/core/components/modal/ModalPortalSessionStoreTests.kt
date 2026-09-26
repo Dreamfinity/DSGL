@@ -8,11 +8,13 @@ import org.dreamfinity.dsgl.core.event.FocusManager
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class ModalPortalSessionStoreTests {
     @AfterTest
     fun cleanup() {
         FocusManager.clearFocus()
+        listOf("tests.modal.portal.restore", "tests.modal.portal.stack").forEach(ModalPortalSessionStore::forgetPortal)
     }
 
     @Test
@@ -26,8 +28,8 @@ class ModalPortalSessionStoreTests {
         ModalPortalSessionStore.onBuild(hostKey, listOf(modal1))
         val withModal = buildRoot(hostKey, includeM1 = true, includeM2 = false)
         FocusManager.retainFocus(withModal)
-        ModalPortalSessionStore.onCommit(hostKey, listOf(modal1))
-        assertEquals("m1.input", FocusManager.focusedNode()?.key)
+        ModalPortalSessionStore.onCommit(hostKey, listOf(modal1), portalsAbove = emptyList())
+        assertNull(FocusManager.focusedNode(), "opening blurs the page field and focuses nothing in the modal")
 
         ModalPortalSessionStore.onBuild(hostKey, emptyList())
         val withoutModal = buildRoot(hostKey, includeM1 = false, includeM2 = false)
@@ -37,22 +39,23 @@ class ModalPortalSessionStoreTests {
     }
 
     @Test
-    fun focusesNewestTopmostAndRestoresUnderlyingModalFocusOnPop() {
+    fun clearsLowerModalFocusWhenAnotherOpensAndRestoresItOnPop() {
         val hostKey = "tests.modal.portal.stack"
         val modal1 = ModalSpec(key = "m1") { _ -> }
-        val modal2 = ModalSpec(key = "m2") { _ -> }
+        val modal2 = ModalSpec(key = "m2", trapFocus = false) { _ -> }
 
         val withM1 = buildRoot(hostKey, includeM1 = true, includeM2 = false)
         FocusManager.retainFocus(withM1)
         ModalPortalSessionStore.onBuild(hostKey, listOf(modal1))
-        ModalPortalSessionStore.onCommit(hostKey, listOf(modal1))
-        assertEquals("m1.input", FocusManager.focusedNode()?.key)
+        ModalPortalSessionStore.onCommit(hostKey, listOf(modal1), portalsAbove = emptyList())
+        assertNull(FocusManager.focusedNode(), "the modal leaves the choice of its input to the user")
+        FocusManager.requestFocus(requireNodeByKey(withM1, "m1.input"))
 
         ModalPortalSessionStore.onBuild(hostKey, listOf(modal1, modal2))
         val withM1M2 = buildRoot(hostKey, includeM1 = true, includeM2 = true)
         FocusManager.retainFocus(withM1M2)
-        ModalPortalSessionStore.onCommit(hostKey, listOf(modal1, modal2))
-        assertEquals("m2.input", FocusManager.focusedNode()?.key)
+        ModalPortalSessionStore.onCommit(hostKey, listOf(modal1, modal2), portalsAbove = emptyList())
+        assertNull(FocusManager.focusedNode(), "the lower modal's input is behind the new top one, even a non-trapping one")
 
         ModalPortalSessionStore.onBuild(hostKey, listOf(modal1))
         val backToM1 = buildRoot(hostKey, includeM1 = true, includeM2 = false)

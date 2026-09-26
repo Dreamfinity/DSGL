@@ -8,6 +8,7 @@ import org.dreamfinity.dsgl.core.dom.elements.InputType
 import org.dreamfinity.dsgl.core.dsl.*
 import org.dreamfinity.dsgl.core.event.FocusManager
 import org.dreamfinity.dsgl.core.event.KeyCodes
+import org.dreamfinity.dsgl.core.event.KeyboardKeyDownEvent
 import org.dreamfinity.dsgl.core.hooks.ref.RefTarget
 import org.dreamfinity.dsgl.core.style.AlignItems
 import org.dreamfinity.dsgl.core.style.Display
@@ -27,24 +28,7 @@ fun UiScope.modalPortal(modals: List<ModalSpec>, key: String = "modal.portal", c
     requireUniqueModalKeys(modals, key)
     ModalPortalSessionStore.onBuild(key, modals)
     val hostNode = mount(ModalPortalAnchorNode(key))
-    hostNode.onKeyDown = { event ->
-        val topMost = modals.lastOrNull()
-        if (topMost != null) {
-            val topDialogKey = ModalPortalSessionStore.dialogKey(key, topMost.key)
-            val focusInsideTop = FocusManager.isFocusWithinSubtree(topDialogKey)
-            if (event.keyCode == KeyCodes.ESCAPE) {
-                if (topMost.keyboard) {
-                    topMost.onHide?.invoke()
-                }
-                event.cancelled = true
-            } else if (topMost.trapFocus && !focusInsideTop) {
-                FocusManager.requestFocusFirstInSubtree(topDialogKey)
-                event.cancelled = true
-            } else if (!focusInsideTop) {
-                event.cancelled = true
-            }
-        }
-    }
+    hostNode.onKeyDown = modalPortalKeyTrap(key, modals)
 
     val hostScope = childScope(hostNode)
     hostScope.div({ this.key = "$key.content" }) {
@@ -58,6 +42,26 @@ fun UiScope.modalPortal(modals: List<ModalSpec>, key: String = "modal.portal", c
     portalRoot.onKeyDown = hostNode.onKeyDown
     buildModalLayers(portalScope, modals, key)
 }
+
+/**
+ * The key handler of a portal's anchor and modal root: it sees keys aimed at the page the modal covers, and keys
+ * bubbling out of the modal. Focus inside the top dialog keeps its keys - an Escape there is the input's, which blurs.
+ * Otherwise an Escape closes a `keyboard` modal, and any key is cancelled, so the window and the screen never act on
+ * it - a focused page field has already handled it by then - and a trapping modal clears the page's focus.
+ */
+private fun modalPortalKeyTrap(portalKey: String, modals: List<ModalSpec>): (KeyboardKeyDownEvent) -> Unit =
+    handler@{ event ->
+        val topMost = modals.lastOrNull() ?: return@handler
+        if (FocusManager.isFocusWithinSubtree(ModalPortalSessionStore.dialogKey(portalKey, topMost.key))) {
+            return@handler
+        }
+        if (event.keyCode == KeyCodes.ESCAPE) {
+            if (topMost.keyboard) topMost.onHide?.invoke()
+        } else if (topMost.trapFocus) {
+            FocusManager.clearFocus()
+        }
+        event.cancelled = true
+    }
 
 private fun requireUniqueModalKeys(modals: List<ModalSpec>, portalKey: String) {
     if (modals.size < 2) return

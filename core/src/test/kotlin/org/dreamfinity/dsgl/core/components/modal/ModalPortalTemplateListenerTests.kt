@@ -48,6 +48,7 @@ class ModalPortalTemplateListenerTests {
         tree.render(ctx, WIDTH, HEIGHT)
         // The anchor carries the same handler; only the template's is under test.
         EventBus.run { tree.root.clearListenersDeep() }
+        assertTrue(escapeIsCancelled(), "seed: the open modal's root cancels an Escape with nothing focused")
 
         tree.clearRefs()
 
@@ -60,6 +61,7 @@ class ModalPortalTemplateListenerTests {
         // committing refs forgets the portal.
         val current = portalTree(UNMOUNT)
         current.render(ctx, WIDTH, HEIGHT)
+        assertTrue(escapeIsCancelled(), "seed: the open modal cancels an Escape with nothing focused")
         val without = ui { div({ key = "$UNMOUNT.replacement" }) }
         trees += without
 
