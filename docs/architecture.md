@@ -14,8 +14,12 @@ In MC 1.7.10, the primary loop is in `DsglScreenHost`:
 1. `initGui()` installs the host services and, when the screen opens, creates and attaches the window. Minecraft calls
    `initGui()` again on every window resize and fullscreen toggle; that re-init resumes the open screen - the same
    window, hook state, retained tree, inspector and inspector edits. It refreshes the services and the viewport, calls
-   `window.onResize`, and closes the floating Application-portal UI: context menu, select, colour picker and the F10
-   window (whether that should survive is open question 5 of the `application-portal-stacking` epic).
+   `window.onResize`, and closes only the floating Application-portal UI placed against the old layout: the popups
+   that dismiss on Escape or an outside press, today the context menu and the select. Panes stay open - the F10 window,
+   which has no dismiss policy, and the colour picker, which opts out - and keep their position, pulled back inside a
+   smaller window as far as they fit (a pane larger than the window is pinned to its top-left corner). The choice is
+   each entry's viewport-change policy, read for every floating controller of the Application portal rather than per
+   widget name; open modals are left to the application, which closes them.
    `onGuiClosed()` ends the screen, so the next `initGui()` opens it afresh, with a new window, hook state and
    retained tree.
 2. Each frame (`drawScreen`), the host checks whether a rebuild is needed.

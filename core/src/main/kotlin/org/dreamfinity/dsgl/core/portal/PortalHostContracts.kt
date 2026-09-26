@@ -75,6 +75,21 @@ internal enum class PortalFocusPolicy {
     TrapFocus,
 }
 
+/** What a viewport change - a window resize or a fullscreen toggle - does to an open entry. */
+internal enum class PortalViewportChangePolicy {
+    /**
+     * Follows [PortalDismissPolicy]: an entry that closes on Escape or an outside press is a transient popup, placed
+     * against the layout the resize just changed, so it closes; one with no dismiss policy is a pane, and stays.
+     */
+    ByDismissPolicy,
+
+    /**
+     * Stays open, and keeps itself inside the new viewport as far as it fits: a pane larger than the viewport is pinned
+     * to its top-left corner.
+     */
+    Keep,
+}
+
 internal enum class PortalLifecyclePolicy {
     Manual,
     CloseOnUnmount,
@@ -104,7 +119,11 @@ internal data class PortalEntryState(
     val insidePointerPolicy: PortalInsidePointerPolicy = PortalInsidePointerPolicy.PassThrough,
     val pointerContainmentPolicy: PortalPointerContainmentPolicy = PortalPointerContainmentPolicy.DomOrEntryBounds,
     val lifecyclePolicy: PortalLifecyclePolicy = PortalLifecyclePolicy.CloseOnUnmount,
+    val viewportChangePolicy: PortalViewportChangePolicy = PortalViewportChangePolicy.ByDismissPolicy,
 ) {
+    fun closesOnViewportChange(): Boolean =
+        viewportChangePolicy == PortalViewportChangePolicy.ByDismissPolicy && dismissPolicy != PortalDismissPolicy.None
+
     var active: Boolean = false
         internal set
     var placement: PortalEntryPlacement? = null

@@ -74,6 +74,9 @@ internal class ApplicationFloatingWindowPortalController {
 
     internal fun debugState(): PortalEntryState = entry.state
 
+    internal val entryState: PortalEntryState
+        get() = entry.state
+
     private fun reconcileMountedNode(rootNode: DOMNode) {
         val activeNodes = portalHost.entriesInPaintOrder().mapNotNull { it.node }
         if (entry.node !in activeNodes) {
@@ -163,7 +166,10 @@ private class ApplicationFloatingWindowPortalEntry : PortalEntry {
             style = FloatingPanelStyle(fontSize = 16),
             onClose = ::close,
         )
-        floatingPanel.syncPanelRect(panelState.currentRectOrNull())
+        // The window outlives a resize, so a smaller viewport can leave it outside; a drag clamps as it goes, and
+        // between drags it is clamped here. Syncing stores the clamped rect, so it stays put when the window grows.
+        val rect = panelState.currentRectOrNull()?.let { floatingPanel.clampPanel(it, viewportWidth, viewportHeight) }
+        floatingPanel.syncPanelRect(rect)
         activate(viewportWidth, viewportHeight)
     }
 

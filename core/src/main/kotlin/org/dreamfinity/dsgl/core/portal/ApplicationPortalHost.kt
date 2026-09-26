@@ -180,6 +180,21 @@ fun ApplicationPortalHost.closeFloatingPortals() {
     floatingWindowPortal.close()
 }
 
+/**
+ * After a window resize or fullscreen toggle: closes the floating entries whose [PortalViewportChangePolicy] says so -
+ * popups placed against the old layout, such as the context menu and the select - and keeps panes, such as the
+ * floating window and the colour picker, which clamp themselves into the new viewport.
+ *
+ * It asks each floating controller listed here, so a new floating controller must be added. Modals are not floating
+ * UI: the application closes them, and their entries declare [PortalViewportChangePolicy.Keep].
+ */
+fun ApplicationPortalHost.closeFloatingPortalsOnViewportChange() {
+    if (contextMenuPortal.entryState.closesOnViewportChange()) contextMenuPortal.close()
+    if (applicationSelectPortal.entryState.closesOnViewportChange()) applicationSelectPortal.close()
+    if (applicationColorPickerPortal.entryState.closesOnViewportChange()) applicationColorPickerPortal.close()
+    if (floatingWindowPortal.entryState.closesOnViewportChange()) floatingWindowPortal.close()
+}
+
 fun ApplicationPortalHost.hasOpenContextMenuPortal(): Boolean = contextMenuPortal.isOpen()
 
 fun ApplicationPortalHost.hasOpenSelectPortal(): Boolean = applicationSelectPortal.isOpen()
@@ -410,6 +425,9 @@ internal class ContextMenuPortalController(
     fun close() {
         entry.close()
     }
+
+    internal val entryState: PortalEntryState
+        get() = entry.state
 
     fun isOpen(): Boolean = engine.isOpen()
 

@@ -36,6 +36,7 @@ import org.dreamfinity.dsgl.core.portal.appendDndGhostPortalCommands
 import org.dreamfinity.dsgl.core.portal.appendFloatingPortalCommands
 import org.dreamfinity.dsgl.core.portal.captureColorPickerEyedropperSample
 import org.dreamfinity.dsgl.core.portal.closeFloatingPortals
+import org.dreamfinity.dsgl.core.portal.closeFloatingPortalsOnViewportChange
 import org.dreamfinity.dsgl.core.portal.handlePortalKeyDownAfterDom
 import org.dreamfinity.dsgl.core.portal.handlePortalKeyDownBeforeDom
 import org.dreamfinity.dsgl.core.portal.handlePortalKeyUpAfterDom
@@ -797,12 +798,19 @@ abstract class DsglScreenHost(
     override fun getViewport(): Viewport = lastViewport
 
     private fun updateSize(force: Boolean) {
-        val viewport = adapter.viewport()
+        applyViewport(adapter.viewport(), force)
+    }
+
+    /**
+     * A new viewport, or [force] on every init: popups placed against the old layout close, while panes - the
+     * floating window, the colour picker - stay and clamp themselves into it.
+     */
+    private fun applyViewport(viewport: Viewport, force: Boolean) {
         val width = viewport.width
         val height = viewport.height
         lastViewport = viewport
         if (force || width != lastWidth || height != lastHeight) {
-            applicationPortalHost.closeFloatingPortals()
+            applicationPortalHost.closeFloatingPortalsOnViewportChange()
             lastWidth = width
             lastHeight = height
             needsLayout = true
@@ -1811,6 +1819,11 @@ abstract class DsglScreenHost(
     /** The surfaces' key dispatch, in input-priority order; the name of the result. */
     internal fun debugDomainKeyDownForTests(keyCode: Int, keyChar: Char): String =
         dispatchDomainKeyDown(keyCode, keyChar).name
+
+    /** The Minecraft-free part of [updateSize]: applying a viewport the adapter would have read from the display. */
+    internal fun debugApplyViewportForTests(viewport: Viewport, force: Boolean) {
+        applyViewport(viewport, force)
+    }
 
     /** The Minecraft-free part of [initGui]: whether this init opens the screen or resumes it. */
     internal fun debugOpenOrResumeScreenForTests() {

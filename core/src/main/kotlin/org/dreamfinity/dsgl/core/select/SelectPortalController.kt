@@ -73,6 +73,9 @@ internal class SelectPortalController(
         entry.close()
     }
 
+    internal val entryState: PortalEntryState
+        get() = entry.state
+
     fun isOpen(): Boolean = engine.isOpen()
 
     override fun handleMouseMove(mouseX: Int, mouseY: Int): Boolean =

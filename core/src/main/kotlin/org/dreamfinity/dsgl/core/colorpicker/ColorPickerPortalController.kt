@@ -15,6 +15,7 @@ import org.dreamfinity.dsgl.core.portal.PortalFocusPolicy
 import org.dreamfinity.dsgl.core.portal.PortalHost
 import org.dreamfinity.dsgl.core.portal.PortalInputPolicy
 import org.dreamfinity.dsgl.core.portal.PortalPointerDispatch
+import org.dreamfinity.dsgl.core.portal.PortalViewportChangePolicy
 import org.dreamfinity.dsgl.core.portal.ScreenDomainId
 import org.dreamfinity.dsgl.core.portal.ScreenDomainSurfaces
 import org.dreamfinity.dsgl.core.render.RenderCommand
@@ -53,6 +54,9 @@ internal class ColorPickerPortalController(
     fun close() {
         entry.close()
     }
+
+    internal val entryState: PortalEntryState
+        get() = entry.state
 
     val isOpen: Boolean
         get() = entry.isApplicationPopupOpen
@@ -97,6 +101,8 @@ private class ColorPickerPortalEntry(
             dismissPolicy = PortalDismissPolicy.EscapeOrOutsidePointerDown,
             inputPolicy = PortalInputPolicy.ManualOnly,
             focusPolicy = PortalFocusPolicy.Preserve,
+            // A draggable panel once open: it keeps its position, clamped into a resized window.
+            viewportChangePolicy = PortalViewportChangePolicy.Keep,
         )
     override val node: DOMNode? = null
     private var viewportWidth: Int = 1

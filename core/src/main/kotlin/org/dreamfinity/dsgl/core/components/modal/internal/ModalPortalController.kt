@@ -23,6 +23,7 @@ import org.dreamfinity.dsgl.core.portal.PortalInputPolicy
 import org.dreamfinity.dsgl.core.portal.PortalInsidePointerPolicy
 import org.dreamfinity.dsgl.core.portal.PortalPointerContainmentPolicy
 import org.dreamfinity.dsgl.core.portal.PortalPointerRegion
+import org.dreamfinity.dsgl.core.portal.PortalViewportChangePolicy
 import org.dreamfinity.dsgl.core.portal.ScreenDomainSurfaces
 import org.dreamfinity.dsgl.core.portal.evaluateOutsidePointerDown
 import org.dreamfinity.dsgl.core.portal.input.SurfaceDomInputRouter
@@ -217,6 +218,9 @@ internal class ModalPortalController {
 
     internal fun debugActivePortalEntryIds(): List<String> = portalHost.entriesInPaintOrder().map { it.state.id.value }
 
+    internal val debugEntryStates: List<PortalEntryState>
+        get() = entriesByPortalKey.values.map { entry -> entry.state }
+
     internal fun debugEvaluatePointerDownPolicy(mouseX: Int, mouseY: Int) =
         portalHost.evaluateOutsidePointerDown(mouseX, mouseY)
 
@@ -300,6 +304,9 @@ private class ModalPortalEntry(
             backdropPolicy = PortalBackdropPolicy.ConsumeOutsidePointerDown,
             insidePointerPolicy = PortalInsidePointerPolicy.ConsumePointerDown,
             pointerContainmentPolicy = PortalPointerContainmentPolicy.ProtectedBoundsOnly,
+            // Its dismiss policy follows the backdrop, but a modal is closed by the application (`onHide`), never by
+            // a resize: its layer re-lays itself out in the new viewport.
+            viewportChangePolicy = PortalViewportChangePolicy.Keep,
         )
     override val node: DOMNode
         get() = root
