@@ -18,6 +18,9 @@ internal class InspectorScene {
     /** [surfaces]' shape at the last rebuild; see `surfaceShapeOf`. */
     var surfaceShape: List<DOMNode> = emptyList()
 
+    /** The inspector override revision the readouts were last rebuilt for; see `refreshAfterOverrideEdit`. */
+    var overridesRevision: Long = Long.MIN_VALUE
+
     /** Every tree the inspector browses, the application root first. */
     fun trees(): List<InspectedTree> = inspectedTrees(root, surfaces)
 }

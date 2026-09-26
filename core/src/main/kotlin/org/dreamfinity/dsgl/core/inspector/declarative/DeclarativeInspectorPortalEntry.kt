@@ -32,6 +32,7 @@ import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
 import org.dreamfinity.dsgl.core.style.JustifyContent
 import org.dreamfinity.dsgl.core.style.StyleApplicationScope
+import org.dreamfinity.dsgl.core.style.StyleEngine
 import org.dreamfinity.dsgl.core.style.StyleProperty
 import org.dreamfinity.dsgl.core.style.TextWrap
 
@@ -94,6 +95,9 @@ internal class DeclarativeInspectorPortalEntry(
     override fun enablesDomInputFallbackRouting(): Boolean = true
 
     override fun rebuildHooksIfDirty() {
+        // Decided here, just before the rebuild, rather than at sync: a sync can run from the input path, and a
+        // keystroke later in the same batch could open an edit before the rebuild.
+        refreshAfterOverrideEdit(scene, inspectorBuild, scene.root)
         inspectorBuild.rebuildIfDirty()
     }
 
@@ -377,6 +381,21 @@ internal fun updateInspectedScene(
         if (shapeChanged) scene.surfaceShape = surfaceShapeOf(frame.inspectedSurfaces)
         build.markDirty()
     }
+}
+
+/**
+ * Rebuilds the readouts once an inspector override edit has reached the page. An override bumps nothing the layout
+ * revision tracks, and the application restyles for it only when painted - which a screen does after syncing this
+ * portal - so rebuilding on the edit itself would read the node from before it. Instead the rebuild waits until the
+ * application root has been restyled with the current overrides, whatever the order within a frame; and never while an
+ * edit is open, since it would rewrite the text being typed with the value last applied.
+ */
+private fun refreshAfterOverrideEdit(scene: InspectorScene, build: DomainHookRenderBuild, root: DOMNode?) {
+    val revision = StyleEngine.inspectorOverridesRevision
+    if (revision == scene.overridesRevision || root == null) return
+    if (scene.editSession.isOpen || !StyleEngine.inspectorOverridesAppliedTo(root)) return
+    scene.overridesRevision = revision
+    build.markDirty()
 }
 
 private fun hitTestSplitter(root: DOMNode, x: Int, y: Int): InspectorSplitter? {

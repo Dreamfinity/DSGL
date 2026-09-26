@@ -205,6 +205,12 @@ object StyleEngine {
     private var lastAppliedStylesheetVersion: Long = Long.MIN_VALUE
     private var lastAppliedThemeVersion: Long = Long.MIN_VALUE
     private var lastAppliedInspectorOverridesVersion: Long = Long.MIN_VALUE
+
+    /**
+     * The override version each Application root was last fully restyled with. The global marker above says only
+     * that *some* root caught up - the Application portal restyles before the application root is painted.
+     */
+    private val appliedInspectorOverridesByRoot: MutableMap<DOMNode, Long> = WeakHashMap()
     private var lastAppliedPseudoStateVersion: Long = Long.MIN_VALUE
     private var lastAppliedSelectorStateVersion: Long = Long.MIN_VALUE
     private var viewportWidthPx: Int = 0
@@ -424,7 +430,7 @@ object StyleEngine {
         val variables = resolvedVariables(snapshot, scope)
         val allowInspectorOverrides = scope == StyleApplicationScope.Application
         val result =
-            if (scope == StyleApplicationScope.Application && shouldApplyTargetedPseudoPass(snapshot)) {
+            if (scope == StyleApplicationScope.Application && shouldApplyTargetedPseudoPass(snapshot, root)) {
                 applyStylesToDirtySubtrees(root, snapshot, variables, metrics)
             } else {
                 applyStylesRecursively(
@@ -447,6 +453,8 @@ object StyleEngine {
             lastAppliedStylesheetVersion = snapshot.version
             lastAppliedThemeVersion = themeVersion
             lastAppliedInspectorOverridesVersion = inspectorOverridesVersion
+            // Exact for every pass: a targeted one runs only on a root that already has the current overrides.
+            appliedInspectorOverridesByRoot[root] = inspectorOverridesVersion
             lastAppliedPseudoStateVersion = pseudoStateVersion
             lastAppliedSelectorStateVersion = selectorStateVersion
         }
@@ -464,6 +472,14 @@ object StyleEngine {
     }
 
     fun lastStyleApplyReport(): StyleApplyReport = lastApplyReport
+
+    /** Bumped by every inspector override change. */
+    internal val inspectorOverridesRevision: Long
+        get() = inspectorOverridesVersion
+
+    /** Whether [root] has been fully restyled since the last inspector override change. */
+    internal fun inspectorOverridesAppliedTo(root: DOMNode): Boolean =
+        appliedInspectorOverridesByRoot[root] == inspectorOverridesVersion
 
     fun currentStyleRevision(scope: StyleApplicationScope = StyleApplicationScope.Application): Long {
         val snapshotVersion = snapshotForScope(scope).version
@@ -505,12 +521,17 @@ object StyleEngine {
         }
     }
 
-    private fun shouldApplyTargetedPseudoPass(snapshot: StylesheetSnapshot): Boolean {
+    /**
+     * A targeted pass restyles only the dirty subtrees, so it is safe only when [root] itself already has the current
+     * inspector overrides. The global marker is not enough: the Application portal restyles before the application root
+     * is painted, and a hover change in between would then leave an edited node on the application root unstyled.
+     */
+    private fun shouldApplyTargetedPseudoPass(snapshot: StylesheetSnapshot, root: DOMNode): Boolean {
         if (pseudoDirtyGlobal || selectorDirtyGlobal) return false
         if (pseudoDirtyNodes.isEmpty() && selectorDirtyNodes.isEmpty()) return false
         return snapshot.version == lastAppliedStylesheetVersion &&
             themeVersion == lastAppliedThemeVersion &&
-            inspectorOverridesVersion == lastAppliedInspectorOverridesVersion &&
+            appliedInspectorOverridesByRoot[root] == inspectorOverridesVersion &&
             (
                 pseudoStateVersion != lastAppliedPseudoStateVersion ||
                     selectorStateVersion != lastAppliedSelectorStateVersion

@@ -45,6 +45,10 @@ value, then leave the field":
 While a field is focused it owns the keyboard: the arrow keys and Enter go to the field rather than moving the
 Elements tree selection. The tree navigates by keyboard only when nothing is being edited.
 
+While you type, the field and the element change. The rest of the inspector - the content size, the Styles and
+Computed panes - catches up once the edit ends with Enter, Escape or a click elsewhere, as soon as the element has
+restyled; sooner if the screen re-renders on its own meanwhile.
+
 These edits are **inspector overrides**. They restyle the running screen only and are never written to your
 stylesheets or code.
 
