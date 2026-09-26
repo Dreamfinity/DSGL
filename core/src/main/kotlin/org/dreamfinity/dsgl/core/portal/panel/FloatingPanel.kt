@@ -485,7 +485,7 @@ class FloatingPanel(
         )
     }
 
-    private fun clampPanel(rect: Rect, viewportWidth: Int, viewportHeight: Int): Rect {
+    internal fun clampPanel(rect: Rect, viewportWidth: Int, viewportHeight: Int): Rect {
         val minX = 2
         val minY = 2
         val maxX = (viewportWidth - rect.width - 2).coerceAtLeast(2)

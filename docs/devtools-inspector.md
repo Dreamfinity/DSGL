@@ -49,10 +49,10 @@ These edits are **inspector overrides**. They restyle the running screen only an
 stylesheets or code.
 
 !!! note "What clears inspector edits"
-    Edits live only as long as the screen: closing it - or anything that re-initialises it, such as resizing the game
-    window - clears every inspector override. A stray Escape while the inspector is open does not: it closes the
-    inspector, not the screen, and your edits stay applied. With the inspector closed, the next Escape closes the screen
-    and clears them.
+    Edits live only as long as the screen: closing it clears every inspector override. Resizing the game window or
+    toggling fullscreen does not - the screen, the inspector and your edits carry on. A stray Escape while the inspector
+    is open does not either: it closes the inspector, not the screen, and your edits stay applied. With the inspector
+    closed, the next Escape closes the screen and clears them.
 
 ## Reading the Components tree
 

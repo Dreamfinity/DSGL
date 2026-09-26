@@ -156,10 +156,10 @@ class InspectorEditCancelTests {
     }
 
     @Test
-    fun `a resize mid-edit clears the edit for good`() {
-        // A window resize re-runs initGui, which deactivates the inspector and clears every override - in that order,
-        // before the next frame, and without clearing focus. Nothing may write the abandoned edit back afterwards:
-        // not the blur that follows, and not a later Escape.
+    fun `a bulk override clear mid-edit clears the edit for good`() {
+        // Deactivation followed by a bulk clear of every override, before the next frame and without clearing focus -
+        // the order a screen re-init used to apply it in. Nothing may write the abandoned edit back afterwards: not
+        // the blur that follows, and not a later Escape.
         editMarginTop()
         type('4')
         press(KeyCodes.ENTER, '\n') // committed, so the next edit's snapshot is this 4px override
@@ -255,7 +255,7 @@ class InspectorEditCancelTests {
         assertEquals("4px", marginTop(), "a new focus on the field must not cancel the orphaned edit")
     }
 
-    /** F12 twice: unlike a resize, this keeps every override. */
+    /** F12 twice, which keeps every override. */
     private fun closeAndReopenInspector() {
         controller.toggle()
         frame()

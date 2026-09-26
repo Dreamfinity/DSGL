@@ -110,6 +110,9 @@ abstract class DsglScreenHost(
     private val systemPortalCommandsBuffer: MutableList<RenderCommand> = ArrayList(256)
     private var activeTarget: DOMNode? = null
     private var lastFrameNanos: Long = 0L
+
+    /** Between an open and [onGuiClosed]; a re-init inside that span resumes the screen instead of opening it again. */
+    private var screenOpen: Boolean = false
     private val inspector: InspectorController = InspectorController()
     private val applicationPortalHost: ApplicationPortalHost = ApplicationPortalHost()
     private val systemPortalHost: SystemPortalHost = SystemPortalHost(inspector)
@@ -167,6 +170,28 @@ abstract class DsglScreenHost(
                 ): Boolean = adapter.sampleScreenArea(x, y, width, height, outArgb)
             },
         )
+        StyleEngine.setStylesDirectory(File(mc.mcDataDir, "dsgl/styles"))
+        if (!stylesPreloadedOnce) {
+            StyleEngine.forceReloadStylesheets()
+            stylesPreloadedOnce = true
+        }
+        openOrResumeScreen()
+        updateSize(force = true)
+    }
+
+    /**
+     * Minecraft calls [initGui] when the screen opens and again on every window resize or fullscreen toggle. Only an
+     * open starts the screen afresh; a re-init resumes it, keeping the window and its hook state, the retained tree,
+     * the inspector and its edits. The platform services and the viewport are refreshed by [initGui] either way.
+     */
+    private fun openOrResumeScreen() {
+        if (!screenOpen) openScreen()
+        needsRender = true
+        needsLayout = true
+    }
+
+    private fun openScreen() {
+        screenOpen = true
         inspector.deactivate()
         inspectorPointerCaptured = false
         higherSurfacePointerButton = -1
@@ -176,18 +201,12 @@ abstract class DsglScreenHost(
         layoutRevision = 0L
         StyleEngine.clearAllInspectorOverrides()
         StyleAnimationEngine.clear()
-        StyleEngine.setStylesDirectory(File(mc.mcDataDir, "dsgl/styles"))
-        if (!stylesPreloadedOnce) {
-            StyleEngine.forceReloadStylesheets()
-            stylesPreloadedOnce = true
-        }
+        // A re-shown instance must not reconcile its new window into the tree the closed session left behind.
+        domTree = null
         window = windowFactory()
         window.attachHost(this)
         window.markOpened(Instant.now(), ZoneId.systemDefault())
-        needsRender = true
-        needsLayout = true
         window.onOpen()
-        updateSize(force = true)
     }
 
     override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
@@ -725,6 +744,7 @@ abstract class DsglScreenHost(
     }
 
     override fun onGuiClosed() {
+        screenOpen = false
         ClipboardBridge.install(null)
         ScreenColorSamplerBridge.install(null)
         FocusManager.clearFocus()
@@ -1788,9 +1808,16 @@ abstract class DsglScreenHost(
 
     internal fun debugInspectorForTests(): InspectorController = inspector
 
+    /** The Minecraft-free part of [initGui]: whether this init opens the screen or resumes it. */
+    internal fun debugOpenOrResumeScreenForTests() {
+        openOrResumeScreen()
+    }
+
     internal fun debugApplicationRootKeyDownForTests(keyCode: Int, keyChar: Char) {
         dispatchApplicationRootKeyDown(keyCode, keyChar)
     }
+
+    internal fun debugRetainedRootForTests(): DOMNode? = domTree?.root
 
     internal fun debugBindTreeForTests(tree: DomTree, needsLayout: Boolean = false) {
         domTree = tree

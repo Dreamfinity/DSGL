@@ -113,11 +113,10 @@ internal class DeclarativeInspectorPortalEntry(
     override fun sync(frame: SystemPortalFrameContext) {
         state.active = inspectorController.active
         if (!state.active) {
-            // A window resize re-runs initGui, which deactivates the inspector and clears every override without
-            // clearing focus - so a session left open here would let a later Escape resurrect a wiped override.
-            // Abandon first, then blur: the blur's commit must find no session to write back. The blur itself is
-            // needed too - F12 does not clear focus, and a hidden field that kept it would start its next edit from
-            // the baseline of the one just abandoned.
+            // Deactivating may come with a bulk clear of every override, and not with a focus clear - so a session
+            // left open here would let a later Escape resurrect a wiped override. Abandon first, then blur: the blur's
+            // commit must find no session to write back. The blur itself is needed too - F12 does not clear focus,
+            // and a hidden field that kept it would start its next edit from the baseline of the one just abandoned.
             scene.editSession.abandon()
             FocusManager.blurFocusWithin(inspectorBuild.root)
             pickConsumedDown = false
@@ -163,7 +162,12 @@ internal class DeclarativeInspectorPortalEntry(
         expandedHeight = nextExpandedHeight(rect, wasMinimized, expandedHeight, INSPECTOR_MIN_HEIGHT)
         val resolved = resolveInspectorPanelRect(rect, minimized, wasMinimized, expandedHeight, COLLAPSED_HEIGHT)
         wasMinimized = minimized
-        state.panelState.updateFromRect(resolved)
+        // A resize keeps the inspector open, so the window can shrink under a panel placed for a larger one. A drag
+        // clamps as it goes; between drags the panel is clamped here, keeping its header on screen.
+        val dragging = state.dragSession.active
+        state.panelState.updateFromRect(
+            if (dragging) resolved else floatingPanel.clampPanel(resolved, viewportWidth, viewportHeight),
+        )
         if (state.dragSession.active) {
             floatingPanel.handleMouseMove(frame.cursorX, frame.cursorY, viewportWidth, viewportHeight) { }
         } else {

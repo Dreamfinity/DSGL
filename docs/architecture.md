@@ -11,7 +11,13 @@
 
 In MC 1.7.10, the primary loop is in `DsglScreenHost`:
 
-1. `initGui()` creates/attaches the window and host services.
+1. `initGui()` installs the host services and, when the screen opens, creates and attaches the window. Minecraft calls
+   `initGui()` again on every window resize and fullscreen toggle; that re-init resumes the open screen - the same
+   window, hook state, retained tree, inspector and inspector edits. It refreshes the services and the viewport, calls
+   `window.onResize`, and closes the floating Application-portal UI: context menu, select, colour picker and the F10
+   window (whether that should survive is open question 5 of the `application-portal-stacking` epic).
+   `onGuiClosed()` ends the screen, so the next `initGui()` opens it afresh, with a new window, hook state and
+   retained tree.
 2. Each frame (`drawScreen`), the host checks whether a rebuild is needed.
 3. If needed, the host calls `window.render()` inside a hook render session.
 4. The new tree is reconciled into the retained tree (`DomTree.reconcileWith(...)`).
