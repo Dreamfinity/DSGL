@@ -16,6 +16,12 @@ internal data class ComponentSnapshot(
     val depth: Int,
     val hooks: List<HookCellSnapshot>,
     val instanceId: ComponentInstanceId? = null,
+    /** Synthesised by walking the call stack for an unannotated helper, not declared. */
+    val inferred: Boolean = false,
+    /** Opened by DSGL's own hooks (drag and drop), not by the application. */
+    val framework: Boolean = false,
+    /** Renders of this instance since it was created - the Profiler's count for the same path. */
+    val renderCount: Long = 0L,
 )
 
 internal data class ComponentTreeSnapshot(
@@ -80,6 +86,38 @@ private fun explicitKeyOf(debugLabel: String): String? {
     val end = debugLabel.lastIndexOf(']')
     if (end <= start + KEY_MARKER.length) return null
     return debugLabel.substring(start + KEY_MARKER.length, end)
+}
+
+/**
+ * Drops the framework rows, re-pointing each survivor at its nearest visible ancestor and shortening its depth by the
+ * hidden ancestors above it. Filtering alone would orphan the children of a hidden row, and an orphan is shown as a
+ * root. Order is kept, so a list sorted in render order stays sorted.
+ */
+internal fun hideFrameworkComponents(components: List<ComponentSnapshot>): List<ComponentSnapshot> {
+    if (components.none { it.framework }) return components
+    val byPath = components.associateBy { it.path }
+    return components
+        .filterNot { it.framework }
+        .map { component ->
+            var parentPath = component.parentPath
+            var visibleParent: String? = null
+            var hiddenAbove = 0
+            while (parentPath != null) {
+                val parent = byPath[parentPath]
+                if (parent == null || !parent.framework) {
+                    if (visibleParent == null) visibleParent = parentPath
+                    if (parent == null) break
+                } else {
+                    hiddenAbove += 1
+                }
+                parentPath = parent.parentPath
+            }
+            if (hiddenAbove == 0) {
+                component
+            } else {
+                component.copy(parentPath = visibleParent, depth = component.depth - hiddenAbove)
+            }
+        }
 }
 
 internal fun buildComponentTreeSnapshot(components: List<ComponentSnapshot>): ComponentTreeSnapshot =

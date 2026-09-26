@@ -4,8 +4,10 @@ import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.button
 import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.dsl.text
+import org.dreamfinity.dsgl.core.dsl.toggle
 import org.dreamfinity.dsgl.core.hooks.ComponentSnapshot
 import org.dreamfinity.dsgl.core.hooks.HookCellSnapshot
+import org.dreamfinity.dsgl.core.hooks.hideFrameworkComponents
 import org.dreamfinity.dsgl.core.style.AlignItems
 import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.FlexDirection
@@ -20,11 +22,14 @@ internal fun UiScope.inspectorComponentsPanel(
     onSelectComponent: (ComponentSnapshot) -> Unit,
     onToggleComponent: (String) -> Unit,
     onRevealElements: (ComponentSnapshot) -> Unit,
+    showFramework: Boolean = false,
+    onShowFrameworkChange: (Boolean) -> Unit = {},
 ) {
     val components =
         scene.hookRuntime
             ?.inspectComponentTree()
             ?.components
+            ?.let { all -> if (showFramework) all else hideFrameworkComponents(all) }
     val selected = components?.firstOrNull { it.path == selectedComponentPath }
     div({
         key = "dsgl-inspector-components"
@@ -36,14 +41,74 @@ internal fun UiScope.inspectorComponentsPanel(
             gap = SECTION_GAP.px
         }
     }) {
-        componentTreePane(
-            components,
-            expandedComponentPaths,
-            selectedComponentPath,
-            onSelectComponent,
-            onToggleComponent,
-        )
+        div({
+            key = "dsgl-inspector-component-tree-column"
+            style = {
+                display = Display.Flex
+                flexDirection = FlexDirection.Column
+                gap = ROW_GAP.px
+                flexGrow = TREE_GROW
+                flexShrink = 1f
+                flexBasis = 0.px
+                minHeight = 0.px
+            }
+        }) {
+            frameworkToggleRow(showFramework, onShowFrameworkChange)
+            componentTreePane(
+                components,
+                expandedComponentPaths,
+                selectedComponentPath,
+                onSelectComponent,
+                onToggleComponent,
+            )
+        }
         componentDetailsPane(selected, onRevealElements)
+    }
+}
+
+/**
+ * Shows or hides the DSGL frames. Hiding them while one is selected moves the selection to the nearest row still shown,
+ * so the tab keeps a selection it can display.
+ */
+internal fun showFrameworkComponents(scene: InspectorScene, viewState: InspectorViewState, show: Boolean) {
+    viewState.showFrameworkComponents = show
+    if (show) return
+    val components =
+        scene.hookRuntime
+            ?.inspectComponentTree()
+            ?.components ?: return
+    val byPath = components.associateBy { it.path }
+    var selected = byPath[viewState.selectedComponentPath] ?: return
+    while (selected.framework) {
+        selected = byPath[selected.parentPath] ?: return viewState.selectComponent(null, null)
+    }
+    viewState.selectComponent(selected.path, selected.instanceId)
+}
+
+private fun UiScope.frameworkToggleRow(showFramework: Boolean, onChange: (Boolean) -> Unit) {
+    div({
+        key = "dsgl-inspector-components-toolbar"
+        style = {
+            display = Display.Flex
+            flexDirection = FlexDirection.Row
+            alignItems = AlignItems.Center
+            flexShrink = 0f
+            gap = ROW_INNER_GAP.px
+        }
+    }) {
+        toggle({
+            key = "dsgl-inspector-components-framework"
+            checked = showFramework
+            onValueChange = { event -> onChange(event.parsedValue as? Boolean ?: false) }
+        })
+        text(FRAMEWORK_TOGGLE_LABEL, {
+            key = "dsgl-inspector-components-framework-label"
+            style = {
+                color = HINT_COLOR
+                fontSize = BADGE_FONT.px
+                textWrap = TextWrap.NoWrap
+            }
+        })
     }
 }
 
@@ -61,7 +126,7 @@ private fun UiScope.componentTreePane(
             flexDirection = FlexDirection.Column
             alignItems = AlignItems.Start
             gap = ROW_GAP.px
-            flexGrow = TREE_GROW
+            flexGrow = 1f
             flexShrink = 1f
             flexBasis = 0.px
             minHeight = 0.px
@@ -118,6 +183,7 @@ private fun UiScope.componentTreeRow(
                 alignItems = AlignItems.Center
                 flexGrow = 1f
                 flexShrink = 0f
+                gap = ROW_INNER_GAP.px
                 backgroundColor = if (selected) SELECTED_BG else ROW_BG
                 padding(ROW_PAD_H.px, ROW_PAD_V.px)
             }
@@ -130,8 +196,27 @@ private fun UiScope.componentTreeRow(
                     textWrap = TextWrap.NoWrap
                 }
             })
+            componentBadge(component)
         }
     }
+}
+
+/** A dim tag after the label: `dsgl` for a frame DSGL's own hooks opened, `inferred` for a stack-walked one. */
+private fun UiScope.componentBadge(component: ComponentSnapshot) {
+    val badge =
+        when {
+            component.framework -> FRAMEWORK_BADGE
+            component.inferred -> INFERRED_BADGE
+            else -> return
+        }
+    text(badge, {
+        key = "comp-badge:${component.path}"
+        style = {
+            color = BADGE_COLOR
+            fontSize = BADGE_FONT.px
+            textWrap = TextWrap.NoWrap
+        }
+    })
 }
 
 private fun UiScope.componentTwisty(row: VisibleComponentRow, expanded: Boolean, onToggle: (String) -> Unit) {
@@ -217,6 +302,14 @@ private fun UiScope.componentDetailsHeader(
                 textWrap = TextWrap.NoWrap
             }
         })
+        text("$RENDERS_LABEL ${component.renderCount}", {
+            key = "dsgl-inspector-component-renders"
+            style = {
+                color = HINT_COLOR
+                fontSize = BADGE_FONT.px
+                textWrap = TextWrap.NoWrap
+            }
+        })
         button(REVEAL_LABEL, {
             key = "dsgl-inspector-component-reveal"
             style = {
@@ -281,6 +374,12 @@ private fun UiScope.hint(nodeKey: String, message: String) {
 }
 
 private const val HOOKS_SECTION_LABEL: String = "hooks"
+private const val FRAMEWORK_TOGGLE_LABEL: String = "DSGL frames"
+private const val FRAMEWORK_BADGE: String = "dsgl"
+private const val INFERRED_BADGE: String = "inferred"
+private const val RENDERS_LABEL: String = "renders"
+private const val BADGE_FONT: Int = 18
+private const val BADGE_COLOR: Int = 0xFF7E93A8.toInt()
 private const val REVEAL_LABEL: String = "elements"
 private const val COLLAPSED_GLYPH: String = "+"
 private const val EXPANDED_GLYPH: String = "-"

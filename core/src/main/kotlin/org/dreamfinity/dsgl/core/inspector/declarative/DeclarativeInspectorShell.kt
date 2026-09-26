@@ -74,6 +74,8 @@ internal fun UiScope.declarativeInspectorShell(
                     onSelectComponent = { viewState.selectComponent(it.path, it.instanceId) },
                     onToggleComponent = { viewState.toggleComponentExpanded(it) },
                     onRevealElements = { revealComponentInElements(scene, viewState, it) },
+                    showFramework = viewState.showFrameworkComponents,
+                    onShowFrameworkChange = { showFrameworkComponents(scene, viewState, it) },
                 )
             InspectorTab.Profiler ->
                 inspectorProfilerPanel(scene)

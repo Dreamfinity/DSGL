@@ -64,19 +64,32 @@ from its same-named siblings:
   - contextMenuSection
       contextMenuStatus
     - contextMenuEntryList
-        useDroppable[section.contextMenu.list]
-      - contextMenuEntryTile[fs.docs]
-          useDraggable[context.fs.tile.fs.docs]
-      + contextMenuEntryTile[fs.readme]
+        contextMenuEntryTile[fs.docs]
+        contextMenuEntryTile[fs.readme]
 ```
 
 - `name[someKey]` - the instance has an explicit key, so its identity survives reordering.
-- `name[#0]`, `name[#1]` - no key, so identity is the ordinal position among same-named siblings.
-- `inferred_<Window>_<method>` - not a declared component. DSGL synthesised a frame for an unannotated helper that
-  calls hooks, by walking the call stack. Annotating the helper replaces this with its real name.
+- `name` alone - no key, so identity is the ordinal position among same-named siblings.
+- a dim `inferred` tag - not a declared component. DSGL synthesised a frame for an unannotated helper that calls
+  hooks, by walking the call stack, and named it after the helper. Annotating the helper removes the tag.
 
-Framework rows appear too: each drag-and-drop hook opens its own component frame keyed by the node key you passed it,
-which is why `useDraggable[...]` and `useDroppable[...]` show up as children of the component that called them.
+**DSGL frames** are hidden until you ask for them. Each drag-and-drop hook opens a component frame of its own:
+`useDraggable` and `useDroppable` keyed by the node key you passed, `useSortable` a binding row keyed by its container
+and node key plus a `useDraggable` and a `useDroppable` of its own, and `useDragDropMonitor` an unkeyed row. A sortable
+list would otherwise show several DSGL rows per item. Tick **DSGL frames** above the tree to list them, tagged `dsgl`,
+as children of the component that called them (an excerpt):
+
+```text
+    - contextMenuEntryList
+        useDroppable[section.contextMenu.list]       dsgl
+      - contextMenuEntryTile[fs.docs]
+          useDraggable[context.fs.tile.fs.docs]      dsgl
+          useDroppable[context.fs.tile.fs.docs]      dsgl
+```
+
+While they are hidden, anything a DSGL frame would have held is shown under the nearest row that is not hidden.
+
+A selected component's details show how many times it has rendered - the same count as the Profiler tab.
 
 Open modals get rows of their own. While a `modalPortal` has any modal open, a `modalPortal[<portal key>]` row appears
 under the nearest component that called it - the `@UiComponent` above the call, or `root` - after the rows of the
@@ -163,11 +176,11 @@ state follows the slot instead of the item. Identity comes from one of three sou
 
 1. the `key` of a [`ComponentProps`](custom-components.md) object the function receives;
 2. a call-site `key(id) { ... }` block;
-3. otherwise, the ordinal position - what the tree shows as `[#0]`, `[#1]`.
+3. otherwise, the ordinal position - the tree then shows the bare name, with no `[key]` after it.
 
 Lists that reorder, or that can lose an entry from the middle, want a stable key derived from a domain id rather than
-the loop index. The Components tab is the fastest way to check you got it right: expand the parent and look for
-`[#n]` labels where you expected names.
+the loop index. The Components tab is the fastest way to check you got it right: expand the parent and look for rows
+with no `[key]` where you expected one.
 
 ## Enabling the plugin in your own module
 
@@ -206,7 +219,7 @@ It is not published to a repository yet, so this works inside the DSGL build onl
 
 - Annotate the components you want to recognise by name in the tree; the cost is one frame per call.
 - Give a stable key to anything rendered in a list.
-- Treat `inferred_*` rows as a hint that a hook-using helper is worth annotating.
+- Treat `inferred` rows as a hint that a hook-using helper is worth annotating.
 - Use the Profiler tab to find components re-rendering more than you expected, then the Components tab to see why.
 - Remember the two trees differ: a missing Elements row does not mean a missing component, and vice versa.
 

@@ -288,11 +288,26 @@ internal class ComponentHookContext(
     var renderCount: Long = 0L
         private set
 
-    fun beginRender(renderEpoch: Long, entryOrder: Int) {
+    /** Devtools only - how the frame entering this context was opened; never part of the component's identity. */
+    var inferred: Boolean = false
+        private set
+
+    /** Devtools only - the frame belongs to DSGL's own hooks rather than to the application. */
+    var framework: Boolean = false
+        private set
+
+    fun beginRender(
+        renderEpoch: Long,
+        entryOrder: Int,
+        inferred: Boolean = false,
+        framework: Boolean = false,
+    ) {
         previousVisitedRenderEpoch = lastVisitedRenderEpoch
         previousEntryOrder = lastEntryOrder
         lastVisitedRenderEpoch = renderEpoch
         lastEntryOrder = entryOrder
+        this.inferred = inferred
+        this.framework = framework
         renderCount += 1L
         claimedPathsThisRender.clear()
         syntheticCounterByScope.clear()
@@ -735,7 +750,8 @@ internal class ComponentHookRuntime {
         renderEffectRegistrations.clear()
     }
 
-    fun enterComponentInstance(componentName: String, key: Any? = null) {
+    /** Opens an explicit component frame; [framework] marks one opened by DSGL's own hooks, for devtools only. */
+    fun enterComponentInstance(componentName: String, key: Any? = null, framework: Boolean = false) {
         val parent = currentFrame()
         val normalizedName = validateSegment(componentName, "component name")
         pushComponentFrame(
@@ -744,6 +760,7 @@ internal class ComponentHookRuntime {
             key = key,
             origin = ComponentFrameOrigin.Explicit,
             inferredDescriptor = null,
+            framework = framework,
         )
     }
 
@@ -768,8 +785,13 @@ internal class ComponentHookRuntime {
         componentStack.removeLast()
     }
 
-    inline fun <T> withComponentInstance(componentName: String, key: Any? = null, block: () -> T): T {
-        enterComponentInstance(componentName = componentName, key = key)
+    inline fun <T> withComponentInstance(
+        componentName: String,
+        key: Any? = null,
+        framework: Boolean = false,
+        block: () -> T,
+    ): T {
+        enterComponentInstance(componentName = componentName, key = key, framework = framework)
         return try {
             block()
         } finally {
@@ -1026,6 +1048,9 @@ internal class ComponentHookRuntime {
                                 hookCellSnapshot(hookPath.toString(), entry)
                             },
                         instanceId = context.componentId,
+                        inferred = context.inferred,
+                        framework = context.framework,
+                        renderCount = context.renderCount,
                     )
                 }
         return buildComponentTreeSnapshot(components)
@@ -1511,6 +1536,7 @@ internal class ComponentHookRuntime {
         key: Any?,
         origin: ComponentFrameOrigin,
         inferredDescriptor: InferredComponentDescriptor?,
+        framework: Boolean = false,
     ): ComponentFrame {
         val positionalIndex =
             if (key == null) {
@@ -1533,7 +1559,12 @@ internal class ComponentHookRuntime {
             )
         }
         val childContext = contextsByComponent.getOrPut(childId) { ComponentHookContext(childId, renderEpoch) }
-        childContext.beginRender(renderEpoch, componentEntryCounterThisRender++)
+        childContext.beginRender(
+            renderEpoch = renderEpoch,
+            entryOrder = componentEntryCounterThisRender++,
+            inferred = origin == ComponentFrameOrigin.Inferred,
+            framework = framework,
+        )
         val childFrame =
             ComponentFrame(
                 componentId = childId,
