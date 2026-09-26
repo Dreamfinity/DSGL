@@ -83,11 +83,18 @@ fun UiScope.poller(live: Boolean, source: String) {
 
 Rules:
 
-- `useEffect(deps..., key = "...")`, `useEffectEveryCommit("...")` and `useReducer(initial, "...") { ... }` are
+- `useEffect(deps..., key = ...)`, `useEffectEveryCommit(key) { ... }` and `useReducer(initial, key) { ... }` are
   overloads; calls without a key behave exactly as before. A keyed call takes no place in the positional sequence.
-- A key is non-blank, has no `.` and no leading or trailing whitespace, and is unique within the component: keyed
-  `useEffect` and `useEffectEveryCommit` share one set of keys, keyed reducers another. A repeated key fails with
-  `Duplicate hook path`.
+- Any value can be a key - a string, an id such as `item.id`, an enum, a data class. The slot is named by the key's
+  `toString()`, so keys with equal text are one key: `1` and `"1"` name the same slot, as React's keys do. Dots are
+  fine: `"a.b"` and `1.5` are keys like any other.
+- A key whose class has no `toString()` of its own fails. Its text (`Item@1b6d3586`) is the instance, not its value,
+  so a key built anew on each render would start the hook afresh every time. That includes a plain `object`: make it a
+  `data object`. The check covers the key's own class only - objects inside a key, such as a `Pair`'s parts or a data
+  class's properties, need stable text too.
+- The key's text is non-blank, has no leading or trailing whitespace, and is unique within the component: keyed
+  `useEffect` and `useEffectEveryCommit` share one set of keys, keyed reducers another. A repeated key - including
+  `1` and `"1"` in the same render - fails with `Duplicate hook path`.
 - A key belongs to one hook: reusing it on the next render for the other effect kind, or for a reducer of another
   state type, fails like any hook whose kind or signature changed.
 - A key names a slot; it does not keep the slot alive. A keyed hook the component stops calling is dropped at the next

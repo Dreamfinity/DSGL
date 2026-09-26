@@ -651,7 +651,7 @@ internal class ComponentHookRuntime {
 
     fun registerEffectOnDependencyChange(
         deps: List<Any?>,
-        key: String? = null,
+        key: Any? = null,
         effect: (registerCleanup: (() -> Unit) -> Unit) -> Unit,
     ) {
         registerEffectInvocation(
@@ -662,7 +662,7 @@ internal class ComponentHookRuntime {
         )
     }
 
-    fun registerEffectEveryCommit(key: String? = null, effect: (registerCleanup: (() -> Unit) -> Unit) -> Unit) {
+    fun registerEffectEveryCommit(key: Any? = null, effect: (registerCleanup: (() -> Unit) -> Unit) -> Unit) {
         registerEffectInvocation(
             runMode = EffectHookRunMode.EveryCommit,
             deps = emptyList(),
@@ -672,15 +672,11 @@ internal class ComponentHookRuntime {
     }
 
     /**
-     * The slot name of an unnamed hook called with a key: `useEffect[poll]`. It resolves on the named path, so it keeps
-     * its slot whatever is called before it, and cannot meet a delegated hook's name, which is a Kotlin identifier.
+     * The slot name of an unnamed hook called with a key: `useEffect[poll]`, named by the key's text ([hookKeyText]).
+     * It resolves on the named path, so it keeps its slot whatever is called before it, and cannot meet a delegated
+     * hook's name, which is a Kotlin identifier.
      */
-    fun keyedHookName(hookName: String, key: String): String {
-        val normalized = validateSegment(key, "hook key")
-        // Trimming would alias "x" and "x " onto one slot; keys often come from data, so refuse instead.
-        if (normalized != key) throw HookUsageException("hook key '$key' cannot start or end with whitespace.")
-        return "$hookName[$normalized]"
-    }
+    fun keyedHookName(hookName: String, key: Any): String = "$hookName[${hookKeyText(key)}]"
 
     /**
      * Commits the last render: drops the hook state it did not reach - components it did not render, and hooks a
@@ -918,6 +914,31 @@ internal class ComponentHookRuntime {
         val frame = currentFrameForHookResolution()
         val normalizedName = validateSegment(delegateName, "delegated property")
         val resolved = resolveNamedEntryWithSignature(frame, kind, signature, normalizedName, initializer)
+        return typedEntry(frame, resolved, expectedRawType)
+    }
+
+    /**
+     * [resolveNamedTypedEntry] for a keyed unnamed hook, on the slot [keyedHookName] names. The key's text is checked by
+     * [hookKeyText] instead of as a property name, so it may contain `.`.
+     */
+    fun <T : Any> resolveKeyedTypedEntry(
+        kind: HookEntryKind,
+        hookName: String,
+        key: Any,
+        signature: HookSignature,
+        expectedRawType: Class<*>,
+        initializer: () -> T,
+    ): ResolvedTypedHookEntry<T> {
+        val frame = currentFrameForHookResolution()
+        val resolved = resolveNamedEntryWithSignature(frame, kind, signature, keyedHookName(hookName, key), initializer)
+        return typedEntry(frame, resolved, expectedRawType)
+    }
+
+    private fun <T : Any> typedEntry(
+        frame: ComponentFrame,
+        resolved: ResolvedHookEntry,
+        expectedRawType: Class<*>,
+    ): ResolvedTypedHookEntry<T> {
         val typedValue: T =
             castResolvedEntryValue(
                 value = resolved.entry.value,
@@ -1193,7 +1214,7 @@ internal class ComponentHookRuntime {
     private fun registerEffectInvocation(
         runMode: EffectHookRunMode,
         deps: List<Any?>,
-        key: String?,
+        key: Any?,
         effect: (registerCleanup: (() -> Unit) -> Unit) -> Unit,
     ) {
         val frame = currentFrameForHookResolution()

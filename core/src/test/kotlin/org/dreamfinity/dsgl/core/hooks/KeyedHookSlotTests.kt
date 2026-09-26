@@ -7,6 +7,7 @@ import org.dreamfinity.dsgl.core.dsl.div
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /**
  * Unnamed hooks - `useEffect`, `useEffectEveryCommit`, `useReducer` - take their slot from call order, so one called
@@ -85,6 +86,25 @@ class KeyedHookSlotTests {
         window.renderCommitted()
 
         assertEquals(listOf("run:tick", "run:b", "cleanup:tick"), window.events)
+    }
+
+    @Test
+    fun `a keyed every-commit effect keeps its slot under a key of any type`() {
+        val window =
+            ProbeWindow { probe ->
+                if (probe.first) probe.effect("gone", key = 1)
+                probe.everyCommit("tick", key = Side.Left)
+            }
+        window.renderCommitted()
+
+        window.first = false
+        window.renderCommitted()
+
+        assertEquals(
+            listOf("run:gone", "run:tick", "cleanup:tick", "cleanup:gone", "run:tick"),
+            window.events,
+            "the every-commit effect re-runs on each commit, but in its own slot",
+        )
     }
 
     @Test
@@ -188,10 +208,9 @@ class KeyedHookSlotTests {
     }
 
     @Test
-    fun `a blank, dotted, padded or repeated key fails loudly`() {
+    fun `a blank, padded or repeated key fails loudly`() {
         assertFailsWith<HookUsageException> { ProbeWindow { it.effect("a", key = " ") }.renderCommitted() }
-        assertFailsWith<HookUsageException> { ProbeWindow { it.effect("a", key = "a.b") }.renderCommitted() }
-        assertFailsWith<HookUsageException> { ProbeWindow { it.reducer(key = "a.b") }.renderCommitted() }
+        assertFailsWith<HookUsageException> { ProbeWindow { it.reducer(key = "") }.renderCommitted() }
         // Trimmed, "a " would share a slot with "a".
         assertFailsWith<HookUsageException> { ProbeWindow { it.effect("a", key = "a ") }.renderCommitted() }
         assertFailsWith<HookUsageException> {
@@ -201,6 +220,102 @@ class KeyedHookSlotTests {
             }.renderCommitted()
         }
     }
+
+    @Test
+    fun `a key of any type names its slot by its text`() {
+        val window =
+            ProbeWindow { probe ->
+                if (probe.first) probe.effect("gone", key = 7)
+                probe.effect("id", key = 42)
+                probe.effect("enum", key = Side.Left)
+                probe.effect("data", key = ItemKey("apple", 3))
+                probe.effect("dotted", key = 1.5)
+                probe.effect("path", key = "a.b")
+            }
+        window.renderCommitted()
+        window.first = false
+        window.renderCommitted()
+
+        assertEquals(
+            listOf("run:gone", "run:id", "run:enum", "run:data", "run:dotted", "run:path", "cleanup:gone"),
+            window.events,
+            "only the effect that went away is cleaned up; each keyed one kept its slot",
+        )
+    }
+
+    @Test
+    fun `a fresh but equal data class key keeps the slot`() {
+        // Built anew on every render, as a key from data usually is.
+        val window = ProbeWindow { probe -> probe.effect("a", key = ItemKey("apple", 3)) }
+        window.renderCommitted()
+        window.renderCommitted()
+
+        assertEquals(listOf("run:a"), window.events)
+    }
+
+    @Test
+    fun `keys with equal text are one key`() {
+        val window = ProbeWindow { probe -> probe.effect("a", key = if (probe.keyed) "1" else 1) }
+        window.renderCommitted()
+        window.keyed = true
+        window.renderCommitted()
+
+        assertEquals(listOf("run:a"), window.events, "1 then \"1\" is the same slot")
+        assertFailsWith<HookUsageException>("and both in one render are a repeated key") {
+            ProbeWindow { probe ->
+                probe.effect("a", key = 1)
+                probe.effect("b", key = "1")
+            }.renderCommitted()
+        }
+    }
+
+    @Test
+    fun `a keyed reducer keeps its state under a dotted or number key`() {
+        val window =
+            ProbeWindow { probe ->
+                if (probe.first) probe.reducer(key = "a.b")
+                probe.second = probe.reducer(key = 1.5)
+            }
+        window.renderCommitted()
+        window.second
+            ?.second
+            ?.invoke(5)
+        window.first = false
+        window.renderCommitted()
+
+        assertEquals(5, window.second?.first)
+    }
+
+    @Test
+    fun `a key without a toString of its own fails loudly, naming its class`() {
+        val failure =
+            assertFailsWith<HookUsageException> {
+                ProbeWindow { probe -> probe.effect("a", key = PlainKey()) }.renderCommitted()
+            }
+        assertTrue(
+            failure.message
+                .orEmpty()
+                .contains("PlainKey"),
+            failure.message,
+        )
+        val reducerFailure =
+            assertFailsWith<HookUsageException> { ProbeWindow { probe -> probe.reducer(key = PlainKey()) }.renderCommitted() }
+        assertTrue(
+            reducerFailure.message
+                .orEmpty()
+                .contains("toString"),
+            reducerFailure.message,
+        )
+    }
+
+    private enum class Side { Left }
+
+    private data class ItemKey(
+        val name: String,
+        val weight: Int,
+    )
+
+    private class PlainKey
 
     private class Probe(
         private val scope: UiScope,
@@ -222,7 +337,7 @@ class KeyedHookSlotTests {
                 window.second = value
             }
 
-        fun effect(name: String, key: String?, deps: Any = Unit) {
+        fun effect(name: String, key: Any?, deps: Any = Unit) {
             val body: EffectScope.() -> Unit = {
                 window.events += "run:$name"
                 onDispose { window.events += "cleanup:$name" }
@@ -230,7 +345,7 @@ class KeyedHookSlotTests {
             if (key == null) scope.useEffect(deps, effect = body) else scope.useEffect(deps, key = key, effect = body)
         }
 
-        fun everyCommit(name: String, key: String) {
+        fun everyCommit(name: String, key: Any) {
             scope.useEffectEveryCommit(key) {
                 window.events += "run:$name"
                 onDispose { window.events += "cleanup:$name" }
@@ -246,7 +361,7 @@ class KeyedHookSlotTests {
             }
         }
 
-        fun reducer(key: String?): Pair<Int, (Int) -> Unit> {
+        fun reducer(key: Any?): Pair<Int, (Int) -> Unit> {
             val reduce = { old: Int, action: Int -> old + action }
             return if (key == null) scope.useReducer(0, reduce) else scope.useReducer(0, key, reduce)
         }
