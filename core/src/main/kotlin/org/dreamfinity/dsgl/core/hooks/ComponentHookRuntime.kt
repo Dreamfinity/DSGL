@@ -634,20 +634,37 @@ internal class ComponentHookRuntime {
         clearRenderSessionStateOnly()
     }
 
-    fun registerEffectOnDependencyChange(deps: List<Any?>, effect: (registerCleanup: (() -> Unit) -> Unit) -> Unit) {
+    fun registerEffectOnDependencyChange(
+        deps: List<Any?>,
+        key: String? = null,
+        effect: (registerCleanup: (() -> Unit) -> Unit) -> Unit,
+    ) {
         registerEffectInvocation(
             runMode = EffectHookRunMode.OnDependencyChange,
             deps = deps,
+            key = key,
             effect = effect,
         )
     }
 
-    fun registerEffectEveryCommit(effect: (registerCleanup: (() -> Unit) -> Unit) -> Unit) {
+    fun registerEffectEveryCommit(key: String? = null, effect: (registerCleanup: (() -> Unit) -> Unit) -> Unit) {
         registerEffectInvocation(
             runMode = EffectHookRunMode.EveryCommit,
             deps = emptyList(),
+            key = key,
             effect = effect,
         )
+    }
+
+    /**
+     * The slot name of an unnamed hook called with a key: `useEffect[poll]`. It resolves on the named path, so it keeps
+     * its slot whatever is called before it, and cannot meet a delegated hook's name, which is a Kotlin identifier.
+     */
+    fun keyedHookName(hookName: String, key: String): String {
+        val normalized = validateSegment(key, "hook key")
+        // Trimming would alias "x" and "x " onto one slot; keys often come from data, so refuse instead.
+        if (normalized != key) throw HookUsageException("hook key '$key' cannot start or end with whitespace.")
+        return "$hookName[$normalized]"
     }
 
     /**
@@ -1151,22 +1168,33 @@ internal class ComponentHookRuntime {
     private fun registerEffectInvocation(
         runMode: EffectHookRunMode,
         deps: List<Any?>,
+        key: String?,
         effect: (registerCleanup: (() -> Unit) -> Unit) -> Unit,
     ) {
         val frame = currentFrameForHookResolution()
+        val signature = HookSignatures.effect(runMode)
         val resolved =
-            resolveUnnamedEntryWithSignature(
-                frame = frame,
-                kind = HookEntryKind.Effect,
-                signature = HookSignatures.effect(runMode),
-                hookName = "useEffect",
-            ) { }
-        val key =
+            if (key == null) {
+                resolveUnnamedEntryWithSignature(
+                    frame = frame,
+                    kind = HookEntryKind.Effect,
+                    signature = signature,
+                    hookName = "useEffect",
+                ) { }
+            } else {
+                resolveNamedEntryWithSignature(
+                    frame = frame,
+                    kind = HookEntryKind.Effect,
+                    signature = signature,
+                    delegateName = keyedHookName("useEffect", key),
+                ) { }
+            }
+        val registrationKey =
             EffectRegistrationKey(
                 componentId = frame.componentId,
                 path = resolved.path,
             )
-        renderEffectRegistrations[key] =
+        renderEffectRegistrations[registrationKey] =
             EffectRenderRegistration(
                 componentId = frame.componentId,
                 path = resolved.path,
