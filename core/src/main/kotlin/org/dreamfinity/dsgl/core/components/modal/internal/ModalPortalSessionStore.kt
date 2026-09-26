@@ -6,6 +6,8 @@ import org.dreamfinity.dsgl.core.event.EventBus
 import org.dreamfinity.dsgl.core.event.FocusManager
 import org.dreamfinity.dsgl.core.hooks.ref.ElementHandle
 import org.dreamfinity.dsgl.core.hooks.ref.RefTarget
+import org.dreamfinity.dsgl.core.portal.ScreenDomainSurfaces
+import org.dreamfinity.dsgl.core.portal.isOnSurfaceAbove
 import java.util.concurrent.ConcurrentHashMap
 
 internal fun modalLifecycleKey(portalKey: String): String = "$portalKey.modal.lifecycle"
@@ -198,7 +200,11 @@ private fun commitWithActiveModal(
     val topDialogKey = ModalPortalSessionStore.dialogKey(portalKey, topMost.key)
     val needsFocusOnTop = state.pendingFocusDialogKey == topDialogKey
     val focusOutsideTop = !FocusManager.isFocusWithinSubtree(topDialogKey)
-    val shouldFocusTop = needsFocusOnTop || (topMost.trapFocus && focusOutsideTop)
+    // The trap keeps focus from wandering to what the modal covers. Focus a higher surface holds - the inspector, the
+    // colour picker, Debug UI - is not the modal's to take back: taking it every frame would make those unusable.
+    val focusOnHigherSurface =
+        FocusManager.focusedNode()?.isOnSurfaceAbove(ScreenDomainSurfaces.ApplicationPortal) == true
+    val shouldFocusTop = needsFocusOnTop || (topMost.trapFocus && focusOutsideTop && !focusOnHigherSurface)
     val focusedTop = !shouldFocusTop || focusTopDialog(topDialogKey, focusRoot)
     if (needsFocusOnTop && focusedTop) {
         state.pendingFocusDialogKey = null

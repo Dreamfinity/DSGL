@@ -196,9 +196,9 @@ It is not published to a repository yet, so this works inside the DSGL build onl
   so they have no rows and a pick passes straight through them.
 - Style edits are keyed by node key. Every open modal shares keys such as `modal.header`, so an edit on one modal's
   header applies to all of them.
-- A modal that traps focus and holds a focusable control - a text input, as in `promptModal` - takes focus back on
-  every frame. While one is open, the inspector's fields cannot keep focus, so values cannot be edited, and what you
-  type goes into the modal's control instead. Modals holding only buttons are unaffected.
+- Opening a modal, stacking one on top of it, or closing the top one moves focus into the modal once, even out of an
+  inspector field you were editing. Click the field again to carry on: an open modal does not take focus back while
+  you edit.
 - IntelliJ does not know about the transform; the generated `enterComponent`/`leaveComponent` calls are invisible in
   the editor and appear only in compiled output.
 

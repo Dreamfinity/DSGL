@@ -267,6 +267,15 @@ portal-consumed backdrop press cannot release into an Application root click aft
 `ModalPortalSessionStore` owns the modal-specific stack/focus/trap/restore session state as a bounded implementation
 detail, with focus restore/trap requests scoped to the modal portal DOM root where available.
 
+A modal's focus trap keeps focus from wandering to what the modal covers, and only that. Each frame it pulls focus back
+into the top dialog, unless the focused node sits under the System portal root or the Debug root - an inspector field,
+the colour picker's inputs. Those two roots name their surface through `DomainSurfaceRoot`; Application trees are
+unclaimed on purpose. **Any tree above the Application portal that can hold focusable controls must have a root that
+implements `DomainSurfaceRoot`** - including a future Debug-portal entry, whose node is the top of its own tree - or an
+open modal will take its focus every frame. Only the per-frame trap yields: when a modal opens, when the top modal
+changes (one stacked on top, or the top one closing), and when focus is restored as the last modal closes, focus moves
+once, whatever holds it.
+
 Inspector and system color picker UI are system portal entries. They keep system style isolation and may still use
 system-domain manual dispatch plus DOM fallback internally where native Inspector/color-picker DOM editing requires it.
 

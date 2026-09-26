@@ -12,14 +12,18 @@ import org.dreamfinity.dsgl.core.dsl.UiScope
 import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.font.FontRegistry
 import org.dreamfinity.dsgl.core.portal.DomainSurfaceDebugVisualization
+import org.dreamfinity.dsgl.core.portal.DomainSurfaceRoot
+import org.dreamfinity.dsgl.core.portal.ScreenDomainSurface
 import org.dreamfinity.dsgl.core.portal.ScreenDomainSurfaces
 import org.dreamfinity.dsgl.core.style.Display
 import org.dreamfinity.dsgl.core.style.StyleEngine
 
 internal class SystemPortalRootNode(
     key: Any? = "dsgl-system-portal-root",
-) : DOMNode(key) {
+) : DOMNode(key),
+    DomainSurfaceRoot {
     override val styleType: String = "dsgl-system-portal-root"
+    override val surface: ScreenDomainSurface = ScreenDomainSurfaces.SystemPortal
     private var viewportWidth: Int = 0
     private var viewportHeight: Int = 0
     private val debugTintNode: ContainerNode =

@@ -16,6 +16,7 @@ import org.dreamfinity.dsgl.core.dsl.div
 import org.dreamfinity.dsgl.core.dsl.text
 import org.dreamfinity.dsgl.core.event.MouseButton
 import org.dreamfinity.dsgl.core.portal.DomainSurfaceHost
+import org.dreamfinity.dsgl.core.portal.DomainSurfaceRoot
 import org.dreamfinity.dsgl.core.portal.PortalEntry
 import org.dreamfinity.dsgl.core.portal.PortalFrameContext
 import org.dreamfinity.dsgl.core.portal.PortalHost
@@ -251,8 +252,10 @@ private fun DomainSurfaceDebugSnapshot.toDebugToggleSnapshot(): DebugDomainToggl
 private class DebugDomainRootNode(
     private val state: DomainSurfaceDebugState,
     key: Any? = "dsgl-debug-domain-root",
-) : DOMNode(key) {
+) : DOMNode(key),
+    DomainSurfaceRoot {
     override val styleType: String = "dsgl-debug-domain-root"
+    override val surface: ScreenDomainSurface = ScreenDomainSurfaces.DebugRoot
 
     private val scope = UiScope(this)
     private val shadowNode: ContainerNode =
