@@ -81,7 +81,9 @@ from its same-named siblings:
 `useDraggable` and `useDroppable` keyed by the node key you passed, `useSortable` a binding row keyed by its container
 and node key plus a `useDraggable` and a `useDroppable` of its own, and `useDragDropMonitor` an unkeyed row. A sortable
 list would otherwise show several DSGL rows per item. Tick **DSGL frames** above the tree to list them, tagged `dsgl`,
-as children of the component that called them (an excerpt):
+under the nearest component that called them - the `@UiComponent` or open `modal[...]` above the call, or `root` -
+never under an `inferred` row, so where they sit does not depend on whether a helper that rendered before them called a hook (an
+excerpt):
 
 ```text
     - contextMenuEntryList

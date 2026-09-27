@@ -530,7 +530,8 @@ internal class ComponentHookRuntime {
     private val componentStack: ArrayDeque<ComponentFrame> = ArrayDeque()
 
     // Sibling key supplied by `UiScope.key {}`: applies to bridge-opened component frames that are direct children of
-    // the frame that was current when the block started. Explicit `withComponentInstance` frames never read it.
+    // the frame that was current when the block started. Explicit `withComponentInstance` and library frames never
+    // read it.
     private var pendingComponentKey: Any? = null
     private var pendingComponentKeyDepth: Int = -1
 
@@ -781,6 +782,10 @@ internal class ComponentHookRuntime {
         componentStack.removeLast()
     }
 
+    /**
+     * Runs [block] in an explicit frame parented at the current frame, an inferred one included. DSGL's own frames use
+     * [withLibraryComponentInstance] instead, so their identity does not depend on code that ran before them.
+     */
     inline fun <T> withComponentInstance(
         componentName: String,
         key: Any? = null,
@@ -826,15 +831,18 @@ internal class ComponentHookRuntime {
     }
 
     /**
-     * Opens a component frame for DSGL's own code, parented at the nearest real component - the deepest explicit or
-     * root frame - instead of at whatever inferred frames are on the stack.
+     * Opens a component frame for DSGL's own code - modals and the drag-and-drop hooks - parented at the nearest real
+     * component - the deepest explicit or root frame - instead of at whatever inferred frames are on the stack.
      *
      * Inferred frames are pushed lazily, only when a hook resolves, so parenting under one would make this frame's
      * identity - and the hook state under it - depend on whether code that ran just before happened to call a hook.
      * The inferred frames above the base are lifted off for the frame's lifetime and put back, as the same objects,
      * by [leaveLibraryComponentInstance], so the caller's own inferred identity is untouched.
+     *
+     * A null [key] makes the frame positional among the base's same-named children; a pending `key {}` never applies.
+     * A frame that cannot open - a duplicate identity, an invalid name - leaves the stack as it found it.
      */
-    fun enterLibraryComponentInstance(componentName: String, key: Any) {
+    fun enterLibraryComponentInstance(componentName: String, key: Any?, framework: Boolean = false) {
         ensureActiveRender()
         val baseIndex = findDeepestNonInferredFrameIndex()
         val lifted = ArrayList<ComponentFrame>(componentStack.size - baseIndex - 1)
@@ -842,7 +850,31 @@ internal class ComponentHookRuntime {
             lifted.add(0, componentStack.removeLast())
         }
         liftedInferredFrames.addLast(lifted)
-        enterComponentInstance(componentName, key)
+        var entered = false
+        try {
+            enterComponentInstance(componentName, key, framework)
+            entered = true
+        } finally {
+            if (!entered) {
+                liftedInferredFrames.removeLast()
+                componentStack.addAll(lifted)
+            }
+        }
+    }
+
+    /** Runs [block] in a frame opened by [enterLibraryComponentInstance], and closes it however [block] ends. */
+    inline fun <T> withLibraryComponentInstance(
+        componentName: String,
+        key: Any? = null,
+        framework: Boolean = false,
+        block: () -> T,
+    ): T {
+        enterLibraryComponentInstance(componentName, key, framework)
+        return try {
+            block()
+        } finally {
+            leaveLibraryComponentInstance()
+        }
     }
 
     /** Closes the frame opened by [enterLibraryComponentInstance] and puts back the inferred frames it lifted. */

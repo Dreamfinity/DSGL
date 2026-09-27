@@ -127,7 +127,7 @@ internal fun HookOwner.useDraggable(
     onDrag: ((DragEvent) -> Unit)? = null,
     onDragEnd: ((DragEndEvent) -> Unit)? = null,
 ): Draggable =
-    hookRuntime().withComponentInstance(componentName = "useDraggable", key = nodeKey, framework = true) {
+    hookRuntime().withLibraryComponentInstance(componentName = "useDraggable", key = nodeKey, framework = true) {
         DndSystem.registerPayload(id, data)
         val ref by useRef<ElementHandle>()
         val monitor = DndSystem.monitor(nodeKey)
@@ -201,7 +201,7 @@ internal fun HookOwner.useDroppable(
     onDragEnter: ((DragEnterEvent, ActiveDrag?) -> Unit)? = null,
     onDragLeave: ((DragLeaveEvent, ActiveDrag?) -> Unit)? = null,
 ): Droppable =
-    hookRuntime().withComponentInstance(componentName = "useDroppable", key = nodeKey, framework = true) {
+    hookRuntime().withLibraryComponentInstance(componentName = "useDroppable", key = nodeKey, framework = true) {
         val ref by useRef<ElementHandle>()
         val active = DndSystem.activeDrag()
         val isOver = active?.overKey == nodeKey
@@ -266,7 +266,7 @@ internal fun HookOwner.useSortable(
     hideSourceWhileDragging: Boolean = true,
 ): Sortable {
     val state = sortableState(this, containerId)
-    hookRuntime().withComponentInstance(
+    hookRuntime().withLibraryComponentInstance(
         componentName = "useSortableBinding",
         key = SortableBindingKey(containerId = containerId, nodeKey = nodeKey),
         framework = true,
@@ -357,7 +357,10 @@ internal fun HookOwner.useSortable(
 }
 
 fun UiScope.useDragDropMonitor(callbacks: DragDropMonitorCallbacks) {
-    requireHookOwner().hookRuntime().withComponentInstance(componentName = "useDragDropMonitor", framework = true) {
+    requireHookOwner().hookRuntime().withLibraryComponentInstance(
+        componentName = "useDragDropMonitor",
+        framework = true,
+    ) {
         val callbackRef by useRef(callbacks)
         callbackRef.current = callbacks
         useEffect {

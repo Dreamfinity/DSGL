@@ -37,12 +37,7 @@ fun UiScope.leaveComponent() {
  */
 internal inline fun <T> UiScope.libraryComponent(name: String, key: Any, block: () -> T): T {
     val runtime = hookOwner?.hookRuntime() ?: return block()
-    runtime.enterLibraryComponentInstance(name, key)
-    return try {
-        block()
-    } finally {
-        runtime.leaveLibraryComponentInstance()
-    }
+    return runtime.withLibraryComponentInstance(name, key) { block() }
 }
 
 /**

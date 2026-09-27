@@ -572,6 +572,10 @@ Persistence across rebuilds:
 Caveats:
 
 - Cleanup/unsubscribe runs on disappearance and hook runtime disposal.
+- Monitors have no key: they are positional among the monitors of the nearest `@UiComponent`, open modal or root,
+  including those called from unannotated helpers. A monitor called only conditionally before another one moves the
+  later one's subscription (it unsubscribes and subscribes again; its callbacks still refresh every render). Call
+  monitors unconditionally, or from a `@UiComponent` of their own.
 
 ### `reorderByDnD` utility
 

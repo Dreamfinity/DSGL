@@ -1,5 +1,7 @@
 package org.dreamfinity.dsgl.core.dsl
 
+import org.dreamfinity.dsgl.core.dnd.DragDropMonitorCallbacks
+import org.dreamfinity.dsgl.core.dnd.useDragDropMonitor
 import org.dreamfinity.dsgl.core.dnd.useDroppable
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
 import org.dreamfinity.dsgl.core.hooks.ComponentHookRuntime
@@ -162,6 +164,22 @@ class UiComponentPluginTest {
         val paths = componentPaths(runtime)
         assertTrue(paths.any { it.endsWith("useDraggable[key=n]") }, "Expected the explicit frame's own key; got $paths")
         assertTrue(paths.any { it.endsWith("keyedSample[key=k]") }, "Expected keyedSample[key=k]; got $paths")
+    }
+
+    @Test
+    fun `drag-and-drop frames do not consume a pending key`() {
+        val runtime =
+            renderComponents {
+                key("k") {
+                    useDragDropMonitor(DragDropMonitorCallbacks())
+                    keyedSample("x")
+                }
+            }
+
+        val paths = componentPaths(runtime)
+        assertTrue(paths.any { it.endsWith("useDragDropMonitor[#0]") }, "Expected a positional monitor; got $paths")
+        assertTrue(paths.any { it.endsWith("keyedSample[key=k]") }, "Expected keyedSample[key=k]; got $paths")
+        runtime.disposeAll()
     }
 
     @Test

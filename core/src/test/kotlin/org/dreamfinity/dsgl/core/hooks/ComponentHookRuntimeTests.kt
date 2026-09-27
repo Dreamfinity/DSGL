@@ -42,6 +42,43 @@ class ComponentHookRuntimeTests {
     }
 
     @Test
+    fun `library frames are positional without a key, keyed with one, and carry the framework flag`() {
+        val runtime = ComponentHookRuntime()
+        val owner = Any()
+
+        render(runtime, owner) {
+            withLibraryComponentInstance("plain") { }
+            withLibraryComponentInstance("plain") { }
+            withLibraryComponentInstance("dnd", key = "x", framework = true) { }
+        }
+
+        val components = runtime.inspectComponentTree().components
+        val paths = components.map { it.path }
+        assertTrue(paths.any { it.endsWith("plain[#0]") } && paths.any { it.endsWith("plain[#1]") }, "$paths")
+        assertTrue(components.single { it.path.endsWith("dnd[key=x]") }.framework, "the flag is forwarded")
+        assertFalse(components.single { it.path.endsWith("plain[#0]") }.framework)
+    }
+
+    @Test
+    fun `a library frame whose block throws is closed, and the render ends cleanly`() {
+        val runtime = ComponentHookRuntime()
+        val owner = Any()
+
+        render(runtime, owner) {
+            assertFailsWith<IllegalStateException> { withLibraryComponentInstance("boom") { error("boom") } }
+            withLibraryComponentInstance("after") { }
+        }
+
+        val paths =
+            runtime
+                .inspectComponentTree()
+                .components
+                .map { it.path }
+        val after = paths.single { it.endsWith("after[#0]") }
+        assertFalse(after.contains("boom"), "the thrown frame was left before the next one opened: $paths")
+    }
+
+    @Test
     fun `component identity persists by key and resets on remount`() {
         val runtime = ComponentHookRuntime()
         val owner = Any()

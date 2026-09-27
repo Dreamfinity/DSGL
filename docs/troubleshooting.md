@@ -62,6 +62,9 @@ What to do:
 - to fix that, wrap the call in `key(id) { ... }` or pass a props object with a `key`; the Components tab shows the
   bare `name` for positional instances and `name[yourKey]` once identity is explicit
 - keep keys stable and unique per rendered instance
+- keep each DnD `nodeKey` unique across everything a declared component renders: drag-and-drop hooks called from
+  unannotated helpers - or from several passes of a loop - all open their frames under the nearest `@UiComponent` or
+  open `modal[...]` (or `root`), so a key reused between two such helpers fails as a duplicate there
 - avoid conditional branches that reuse one delegated hook name for incompatible types
 
 For full runtime rules, see [Hooks](hooks.md).
