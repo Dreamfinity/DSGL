@@ -56,7 +56,7 @@ class SentinelLiteralContractTests {
 
     @Test
     fun `an inline width of auto clears the node default instead of being dropped`() {
-        // The maintainer's log line. `style { width = null }` emits the literal "auto", which used to throw inside
+        // `style { width = null }` emits the literal "auto", which used to throw inside
         // applyProperty and be swallowed.
         //
         // The seed has to be the node's OWN default, not a losing stylesheet declaration: the cascade applies only

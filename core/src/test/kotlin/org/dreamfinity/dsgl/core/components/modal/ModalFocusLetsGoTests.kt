@@ -37,7 +37,7 @@ import kotlin.test.assertTrue
  * A modal lets focus go: it never pulls focus into itself, Escape blurs a focused input in it before it reaches the
  * modal, and a press outside an input leaves nothing focused.
  *
- * The maintainer's report (2026-09-26): with a static modal holding two inputs, the first was focused on open, Escape
+ * The regression these pin: with a static modal holding two inputs, the first was focused on open, Escape
  * did not blur it, and clicking outside it - or clicking the second input and then outside - focused the first again.
  * Keys are dispatched in the screen's order for the Application portal: before the DOM, the DOM, after the DOM, and
  * only then the page.

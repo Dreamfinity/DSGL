@@ -23,8 +23,8 @@ import org.dreamfinity.dsgl.core.style.TextWrap
 /**
  * Every property's final value, whether or not anything declared it.
  *
- * Read-only by decision #10: the swatch here renders a colour but, unlike the one in the Styles pane, does not open
- * the picker.
+ * Read-only by design: the swatch here renders a colour but, unlike the one in the Styles pane, does not open the
+ * picker.
  */
 internal fun UiScope.inspectorComputedSection(node: DOMNode?, state: ComputedPaneContext) {
     div({

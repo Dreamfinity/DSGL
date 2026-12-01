@@ -33,8 +33,8 @@ import kotlin.test.assertTrue
 /**
  * A modal's focus trap keeps focus from wandering to what the modal covers - and only that.
  *
- * A trapping modal clears, on every frame, focus the page it covers holds - it never moves focus into itself (`E2-26`).
- * Before `E2-20` it pulled focus into its dialog from anywhere, including a surface above the application's, such as an
+ * A trapping modal clears, on every frame, focus the page it covers holds - it never moves focus into itself.
+ * It used to pull focus into its dialog from anywhere, including a surface above the application's, such as an
  * inspector field: the field lost focus every frame, so the inspector could not edit anything while such a modal was
  * open. Opening and closing a modal leave such a field alone too.
  *
