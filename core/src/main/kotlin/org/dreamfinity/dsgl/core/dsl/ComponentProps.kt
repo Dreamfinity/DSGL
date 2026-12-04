@@ -32,6 +32,10 @@ import org.dreamfinity.dsgl.core.hooks.ref.RefTarget
  * Common visual and interaction props shared by most components.
  *
  * Event callbacks are wired into [org.dreamfinity.dsgl.core.event.EventBus].
+ *
+ * [key] identifies the node for DOM reconciliation and focus continuity. When a `@UiComponent` function takes a
+ * constructed `ComponentProps` object as a parameter, the same [key] also becomes that component's sibling identity
+ * in the hook runtime (the call-site alternative is `key(id) { … }`).
  */
 open class ComponentProps(
     var style: StyleScope.() -> Unit = {},
@@ -39,6 +43,7 @@ open class ComponentProps(
     var id: String? = null,
     var className: String = "",
     var classes: Set<String> = emptySet(),
+    var overlapChildren: Boolean = false,
     var disabled: Boolean = false,
     var draggable: Boolean = false,
     var droppable: Boolean = false,
@@ -70,7 +75,7 @@ open class ComponentProps(
     var onDragEnter: ((DragEnterEvent) -> Unit)? = null,
     var onDragOver: ((DragOverEvent) -> Unit)? = null,
     var onDragLeave: ((DragLeaveEvent) -> Unit)? = null,
-    var onDrop: ((DropEvent) -> Unit)? = null
+    var onDrop: ((DropEvent) -> Unit)? = null,
 ) {
     fun style(block: StyleScope.() -> Unit) {
         style = block

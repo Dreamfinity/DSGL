@@ -1,9 +1,9 @@
 package org.dreamfinity.dsgl.core
 
 import org.dreamfinity.dsgl.core.dom.DOMNode
-import org.dreamfinity.dsgl.core.dsl.UiScope
-import org.dreamfinity.dsgl.core.dsl.ui
+import org.dreamfinity.dsgl.core.dsl.*
 import org.dreamfinity.dsgl.core.hooks.ComponentHookRuntime
+import org.dreamfinity.dsgl.core.hooks.HookOwner
 import org.dreamfinity.dsgl.core.hooks.HookRenderSessionMode
 import org.dreamfinity.dsgl.core.host.DsglWindowHost
 import java.time.Instant
@@ -17,7 +17,7 @@ import java.time.ZoneId
  * Use [state] for window-owned state and [UiScope] hooks for component-local state.
  * This class is expected to be used on the client/UI thread of the host platform.
  */
-abstract class DsglWindow {
+abstract class DsglWindow : HookOwner() {
     private var invalidator: (() -> Unit)? = null
     private val componentHookRuntime: ComponentHookRuntime = ComponentHookRuntime()
 
@@ -29,6 +29,7 @@ abstract class DsglWindow {
     }
 
     /** Records the open time for date/time controls. */
+    @Suppress("UnusedParameter", "EmptyFunctionBlock")
     fun markOpened(instant: Instant, zoneId: ZoneId) {
     }
 
@@ -42,9 +43,7 @@ abstract class DsglWindow {
      *
      * This is intentionally separate from component-local hook state.
      */
-    fun <T> state(initial: T): MutableState<T> {
-        return mutableStateOf(initial) { invalidate() }
-    }
+    fun <T> state(initial: T): MutableState<T> = mutableStateOf(initial) { invalidate() }
 
     /** Build the current UI tree. Called by the host on rebuild. */
     abstract fun render(): DomTree
@@ -52,16 +51,12 @@ abstract class DsglWindow {
     /**
      * Builds a tree bound to this window so UiScope hook APIs can resolve the owning runtime.
      */
-    protected fun ui(block: UiScope.() -> Unit): DomTree {
-        return ui(this, block)
-    }
+    protected fun ui(block: UiScope.() -> Unit): DomTree = ui(this, block)
 
     /**
      * Builds a tree from a custom root bound to this window.
      */
-    protected fun ui(root: DOMNode, block: UiScope.() -> Unit): DomTree {
-        return ui(this, root, block)
-    }
+    protected fun ui(root: DOMNode, block: UiScope.() -> Unit): DomTree = ui(this, root, block)
 
     /** Lifecycle callback when the UI is opened by the host. */
     open fun onOpen() {}
@@ -101,21 +96,26 @@ abstract class DsglWindow {
     }
 
     /**
-     * Host lifecycle hook: finalizes per-render hook runtime cleanup after [render].
+     * Host lifecycle hook: closes the hook render session after [render]. Dropping the hook state the render no longer
+     * uses waits for [commitRenderBuild] - or, when the host neither commits nor discards, the next
+     * [beginRenderBuild]. [discardRenderBuild] keeps that state.
      */
     fun endRenderBuild() {
         componentHookRuntime.endRender()
     }
 
     /**
-     * Host lifecycle hook: commits post-render hook side effects for the last successful tree commit.
+     * Host lifecycle hook: commits the last render - drops the hook state it no longer uses, then runs its effects -
+     * for the last successful tree commit.
      */
     fun commitRenderBuild() {
         componentHookRuntime.commitPostRenderEffects()
     }
 
     /**
-     * Host lifecycle hook: discards post-render hook side effects from an aborted/failed render attempt.
+     * Host lifecycle hook: discards an aborted/failed render attempt. Its effects do not run, the hook state it did
+     * not reach is kept, and the components and hooks it created are dropped again; values it wrote into existing
+     * state stay written.
      */
     fun discardRenderBuild() {
         componentHookRuntime.discardPostRenderEffects()
@@ -128,10 +128,9 @@ abstract class DsglWindow {
         componentHookRuntime.disposeAll()
     }
 
-    internal fun onHookStateChanged() {
+    override fun onHookStateChanged() {
         invalidate()
     }
 
-    internal fun hookRuntime(): ComponentHookRuntime = componentHookRuntime
+    override fun hookRuntime(): ComponentHookRuntime = componentHookRuntime
 }
-

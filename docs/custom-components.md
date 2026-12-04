@@ -117,7 +117,7 @@ fun UiScope.expandableNote(title: String, note: String) {
 
 Hook constraints still apply:
 
-- hook calls must run in a `UiScope` owned by a `DsglWindow` render session
+- hook calls must run in a `UiScope` owned by a `HookOwner` render session (your `DsglWindow`)
 - storage-backed hooks require delegated `by` syntax
 
 See [Hooks](hooks.md) and [State and reactivity](state-reactivity.md) for runtime details.
@@ -141,7 +141,9 @@ Important hook-runtime caveat:
 - Sibling hook-using custom `UiScope` components are automatically separated into distinct component-instance scopes.
 - If no explicit instance scope/key exists, repeated siblings from the same invocation site use ordinal fallback
   identity.
-- Reordering unkeyed siblings is intentionally position-sensitive (state follows position).
+- Reordering unkeyed siblings is intentionally position-sensitive (state follows position). Give the instance an
+  explicit identity - `key(id) { ... }` at the call site, or a `ComponentProps.key` - to make state follow the
+  item instead.
 - Some advanced DSGL utilities (for example, DnD hooks) create internal component scopes themselves.
 - For your own reusable components, avoid relying on internal hook-runtime scoping APIs.
 
@@ -151,7 +153,7 @@ Avoid building app components around internal plumbing:
 
 - `UiScope.mount(...)` (internal)
 - `DsglWindow.hookRuntime()` and `ComponentHookRuntime.withComponentInstance(...)` (internal runtime plumbing)
-- overlay/system internals and devtool internals (`overlay.system.*`, inspector internals, `HotReloadBridge`)
+- portal/system internals and devtool internals (`core.portal.system.*`, inspector internals, `HotReloadBridge`)
 
 These exist for framework/runtime internals, not as stable public extension contracts.
 
@@ -162,6 +164,6 @@ These exist for framework/runtime internals, not as stable public extension cont
 - Add slot lambdas for extensibility.
 - Keep the hook state local only when it is truly local.
 - Use stable keys for interactive or reorderable component instances.
-- Treat internal runtime/overlay APIs as non-public unless docs explicitly promote them.
+- Treat internal runtime/portal APIs as non-public unless docs explicitly promote them.
 
 Next: [Hot-reload setup](hot-reload-agent.md).

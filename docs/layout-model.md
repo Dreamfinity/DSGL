@@ -41,6 +41,19 @@ Current flex behaviour is single-line row/column distribution:
 - cross-axis alignment from `align-items`
 - no public `flex-wrap` style property in the current model
 
+When content is larger than the container, `justify-content: center`/`end` (and `align-items: center`/`end`)
+keep the content centered/end-aligned by offsetting it into the negative free space, matching CSS: the leading
+edge clips and the trailing overflow stays reachable via scrolling on `overflow: auto`/`scroll` axes. The
+`space-between`/`space-around`/`space-evenly` distributions instead fall back to flex-start on overflow (no
+negative gaps).
+
+A flex container that is **not `overflow: visible` on its cross-axis** (e.g. a column with `overflow-x: auto`)
+sizes its non-`stretch` children to their content on that axis instead of clamping them to the container width,
+so the container's content extent reflects the widest child and can scroll to it — the standard CSS behavior for
+a scrollable box. `align-items: stretch` still stretches to the container, and an explicit cross-axis size is
+always honored. Give such rows `min-width: 100%` to keep short rows filling the viewport while long rows extend
+and scroll.
+
 ### `display: grid`
 
 Current grid behaviour is numeric track-based:
@@ -57,9 +70,10 @@ This is intentionally narrower than browser CSS grid.
 
 Node is excluded from layout/render traversal and state like hover/active/focus/open is reset for that node.
 
-### Overlay stack container (DSL helper)
+### Overlapping children
 
-`overlay { ... }` uses a `ContainerNode` with `stackLayout=true`.
+`div({ overlapChildren = true }) { ... }` uses a `ContainerNode` mode where direct children share one content area
+instead of flowing as block/flex/grid/inline items.
 
 - children share the same content area
 - child `align` controls placement inside that area
@@ -68,8 +82,9 @@ Node is excluded from layout/render traversal and state like hover/active/focus/
 Example:
 
 ```kotlin { .kotlin .copy .select }
-overlay({
-    key = "hud.layer"
+div({
+    key = "hud.overlap"
+    overlapChildren = true
     style = {
         width = 100.percent
         height = 100.percent

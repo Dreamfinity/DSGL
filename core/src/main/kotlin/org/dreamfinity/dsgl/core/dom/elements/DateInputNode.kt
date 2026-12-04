@@ -14,7 +14,7 @@ class DateInputNode(
     value: Instant,
     zoneId: ZoneId,
     placeholder: String = "dd.MM.yyyy HH:mm",
-    key: Any? = null
+    key: Any? = null,
 ) : SingleLineInputNode("", placeholder, key) {
     private val initialValue: Instant = value
     private val initialZoneId: ZoneId = zoneId
@@ -58,30 +58,43 @@ class DateInputNode(
 
     override fun currentParsedValue(): Any? = parseInstant(text)
 
+    /**
+     * `super` runs first so the caret guard owns `text`; the subclass state is then copied verbatim.
+     *
+     * No re-formatting is needed here even though `text` is derived from `value` only in `init`: the template node
+     * ran that same `init`, so its `text` is already the formatted template value and `super` has just copied it.
+     */
+    override fun syncEditablePropsFrom(template: SingleLineInputNode) {
+        super.syncEditablePropsFrom(template)
+        if (template !is DateInputNode) return
+        value = template.value
+        zoneId = template.zoneId
+    }
+
     private fun formatInstant(instant: Instant): String {
         val dateTime = LocalDateTime.ofInstant(instant, this.zoneId)
         return formatter.format(dateTime)
     }
 
-    private fun parseInstant(text: String): Instant? {
-        return try {
+    private fun parseInstant(text: String): Instant? =
+        try {
             val dateTime = LocalDateTime.parse(text, formatter)
             dateTime.atZone(this.zoneId).toInstant()
-        } catch (ex: Exception) {
+        } catch (_: java.time.format.DateTimeParseException) {
             null
         }
-    }
 
     private fun isValidPrefix(text: String): Boolean {
         if (text.isEmpty()) return true
         for (i in text.indices) {
             val ch = text[i]
-            val expected = when (i) {
-                2, 5 -> '.'
-                10 -> ' '
-                13 -> ':'
-                else -> null
-            }
+            val expected =
+                when (i) {
+                    2, 5 -> '.'
+                    10 -> ' '
+                    13 -> ':'
+                    else -> null
+                }
             if (expected != null) {
                 if (ch != expected) return false
             } else if (!ch.isDigit()) {

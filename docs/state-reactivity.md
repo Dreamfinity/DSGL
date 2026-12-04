@@ -103,8 +103,10 @@ What does not trigger rebuild by itself:
 - Effects run after a successful render commit
 - Dependency change clean-up runs before rerun
 - Unmount/disappearance triggers clean-up
-- Aborted/failed render attempts to do not run effect bodies and do not run dependency-switch clean-up for that aborted
+- Aborted/failed render attempts do not run effect bodies and do not run dependency-switch clean-up for that aborted
   attempt
+- Aborted/failed render attempts do not drop the hook state they did not reach either: those components keep their
+  state and their running effects. What the attempt created is dropped again
 
 This is why effect behaviour can differ from immediate render-time logic
 

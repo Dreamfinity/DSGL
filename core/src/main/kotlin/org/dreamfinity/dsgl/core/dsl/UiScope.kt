@@ -6,6 +6,7 @@ import org.dreamfinity.dsgl.core.dom.DOMNode
 import org.dreamfinity.dsgl.core.dom.applyParent
 import org.dreamfinity.dsgl.core.dom.elements.ContainerNode
 import org.dreamfinity.dsgl.core.hooks.DsglContext
+import org.dreamfinity.dsgl.core.hooks.HookOwner
 import org.dreamfinity.dsgl.core.hooks.ref.ElementHandle
 import org.dreamfinity.dsgl.core.hooks.ref.RefTarget
 
@@ -14,24 +15,19 @@ import org.dreamfinity.dsgl.core.hooks.ref.RefTarget
  *
  * Call this from [DsglWindow.render] to define the UI hierarchy.
  */
-fun ui(block: UiScope.() -> Unit): DomTree {
-    return buildUiTree(ownerWindow = null, root = ContainerNode(stackLayout = true), block = block)
-}
+fun ui(block: UiScope.() -> Unit): DomTree =
+    buildUiTree(hookOwner = null, root = ContainerNode(stackLayout = true), block = block)
 
-fun ui(root: DOMNode, block: UiScope.() -> Unit): DomTree {
-    return buildUiTree(ownerWindow = null, root = root, block = block)
-}
+fun ui(root: DOMNode, block: UiScope.() -> Unit): DomTree = buildUiTree(hookOwner = null, root = root, block = block)
 
-fun ui(window: DsglWindow, block: UiScope.() -> Unit): DomTree {
-    return buildUiTree(ownerWindow = window, root = ContainerNode(stackLayout = true), block = block)
-}
+fun ui(window: DsglWindow, block: UiScope.() -> Unit): DomTree =
+    buildUiTree(hookOwner = window, root = ContainerNode(stackLayout = true), block = block)
 
-fun ui(window: DsglWindow, root: DOMNode, block: UiScope.() -> Unit): DomTree {
-    return buildUiTree(ownerWindow = window, root = root, block = block)
-}
+fun ui(window: DsglWindow, root: DOMNode, block: UiScope.() -> Unit): DomTree =
+    buildUiTree(hookOwner = window, root = root, block = block)
 
-private fun buildUiTree(ownerWindow: DsglWindow?, root: DOMNode, block: UiScope.() -> Unit): DomTree {
-    val scope = UiScope(root, ownerWindow)
+private fun buildUiTree(hookOwner: HookOwner?, root: DOMNode, block: UiScope.() -> Unit): DomTree {
+    val scope = UiScope(root, hookOwner)
     scope.block()
     return DomTree(root)
 }
@@ -42,34 +38,27 @@ private fun buildUiTree(ownerWindow: DsglWindow?, root: DOMNode, block: UiScope.
 @DsglDsl
 class UiScope internal constructor(
     private val parent: DOMNode,
-    private val ownerWindow: DsglWindow? = null,
-    private val providedContexts: Map<DsglContext<*>, Any?> = emptyMap()
+    internal val hookOwner: HookOwner? = null,
+    private val providedContexts: Map<DsglContext<*>, Any?> = emptyMap(),
 ) {
     @PublishedApi
-    internal fun requireHookOwnerWindow(): DsglWindow {
-        return ownerWindow ?: throw IllegalStateException(
-            "Hook APIs require a UiScope owned by a DsglWindow render session."
-        )
-    }
+    internal fun requireHookOwner(): HookOwner =
+        hookOwner ?: error("Hook APIs require a UiScope owned by a HookOwner render session.")
 
-    internal fun childScope(childParent: DOMNode): UiScope {
-        return UiScope(
+    internal fun childScope(childParent: DOMNode): UiScope =
+        UiScope(
             parent = childParent,
-            ownerWindow = ownerWindow,
-            providedContexts = providedContexts
+            hookOwner = hookOwner,
+            providedContexts = providedContexts,
         )
-    }
 
-    internal fun <T, R> withProvidedContext(
-        context: DsglContext<T>,
-        value: T,
-        block: UiScope.() -> R
-    ): R {
-        val nextScope = UiScope(
-            parent = parent,
-            ownerWindow = ownerWindow,
-            providedContexts = providedContexts + (context to value)
-        )
+    internal fun <T, R> withProvidedContext(context: DsglContext<T>, value: T, block: UiScope.() -> R): R {
+        val nextScope =
+            UiScope(
+                parent = parent,
+                hookOwner = hookOwner,
+                providedContexts = providedContexts + (context to value),
+            )
         return nextScope.block()
     }
 
@@ -81,14 +70,15 @@ class UiScope internal constructor(
         return providedContexts[context] as T
     }
 
-
     internal fun <T : DOMNode> add(node: T): T {
-        return node.applyParent(parent)
+        node.applyParent(parent)
+        if (hookOwner != null) {
+            node.ownerComponent = hookOwner.hookRuntime().currentComponentId()
+        }
+        return node
     }
 
-    internal fun <T : DOMNode> mount(node: T): T {
-        return add(node)
-    }
+    internal fun <T : DOMNode> mount(node: T): T = add(node)
 
     internal fun applyHandlers(node: DOMNode, props: ComponentProps) {
         node.applyHandlers(props)

@@ -16,28 +16,36 @@ import org.dreamfinity.dsgl.core.style.TextWrap
 open class SingleLineInputNode(
     text: String = "",
     var placeholder: String = "",
-    key: Any? = null
+    key: Any? = null,
 ) : DOMNode(key) {
     companion object {
         private data class UndoSnapshot(
             val text: String,
             val caretIndex: Int,
-            val selectionAnchor: Int?
+            val selectionAnchor: Int?,
         )
 
         private data class PersistedState(
             val caretIndex: Int,
             val selectionAnchor: Int?,
             val undoHistory: List<UndoSnapshot>,
-            val redoHistory: List<UndoSnapshot>
+            val redoHistory: List<UndoSnapshot>,
         )
 
         private val persistedByKey: KeyedStateStore<PersistedState> = KeyedStateStore()
         private var activeSelectionDragIdentity: Any? = null
 
+        /**
+         * Width of the caret bar, and the column an auto-width input reserves past its text for it.
+         *
+         * The caret is painted inside the content clip at `contentX + width(text before caret)`, so a caret after the
+         * last glyph needs one column beyond the text. Sizing the box to the text alone puts that caret exactly on
+         * the clip's right edge, where it is drawn and discarded.
+         */
+        internal const val CARET_WIDTH: Int = 1
+
         fun clearActiveDrag() {
             activeSelectionDragIdentity = null
-
         }
     }
 
@@ -76,12 +84,14 @@ open class SingleLineInputNode(
                 if (event.mouseButton != MouseButton.LEFT) return@addEventListener
                 if (!this@SingleLineInputNode.containsGlobalPoint(event.mouseX, event.mouseY)) return@addEventListener
                 handlePointerDown(event.mouseX)
+                event.cancelled = true
             }
             this@SingleLineInputNode.addEventListener(Events.DRAG) { event: MouseDragEvent ->
                 if (this@SingleLineInputNode.styleDisabled) return@addEventListener
                 if (!isActiveSelectionDragTarget()) return@addEventListener
                 val currentX = event.lastMouseX + event.dx
                 updateSelectionFromPointerDrag(currentX)
+                event.cancelled = true
             }
             this@SingleLineInputNode.addEventListener(Events.MOUSEUP) { event: MouseUpEvent ->
                 if (event.mouseButton != MouseButton.LEFT) return@addEventListener
@@ -92,6 +102,7 @@ open class SingleLineInputNode(
                 }
                 editState.resetBlinkClock()
                 persistState()
+                event.cancelled = true
             }
             this@SingleLineInputNode.addEventListener(Events.KEYDOWN) { event: KeyboardKeyDownEvent ->
                 if (this@SingleLineInputNode.styleDisabled) return@addEventListener
@@ -110,15 +121,18 @@ open class SingleLineInputNode(
     }
 
     protected open fun displayText(): String = this.text
+
     protected open fun currentEventValue(): String = this.text
+
     protected open fun currentParsedValue(): Any? = this.text
+
     protected open fun allowClipboardCopy(): Boolean = true
+
     protected open fun allowClipboardCut(): Boolean = true
+
     protected open fun allowClipboardPaste(): Boolean = true
 
-    protected open fun sanitizePastedText(raw: String): String {
-        return raw.replace("\r", "").replace("\n", "")
-    }
+    protected open fun sanitizePastedText(raw: String): String = raw.replace("\r", "").replace("\n", "")
 
     protected open fun handleKey(event: KeyboardKeyDownEvent) {
         editState.clampToLength(text.length)
@@ -148,13 +162,9 @@ open class SingleLineInputNode(
         }
     }
 
-    protected fun isPrintable(ch: Char): Boolean {
-        return TextEditOps.isPrintable(ch)
-    }
+    protected fun isPrintable(ch: Char): Boolean = TextEditOps.isPrintable(ch)
 
-    protected open fun canAcceptText(next: String): Boolean {
-        return !(maxLength != null && next.length > maxLength!!)
-    }
+    protected open fun canAcceptText(next: String): Boolean = !(maxLength != null && next.length > maxLength!!)
 
     protected open fun applyText(next: String) {
         text = next
@@ -167,26 +177,48 @@ open class SingleLineInputNode(
         }
     }
 
+    /** The text as of the last commit - the value at focus, moved on by each Enter or blur that committed. */
+    internal val committedText: String
+        get() = changeTracker.committedValue
+
+    /**
+     * Replaces the text programmatically and makes it the committed value, posting nothing.
+     *
+     * For rolling an edit back: no INPUT is posted for the replacement, and because nothing is left pending, the
+     * blur or Enter that follows posts no CHANGE for the text that was discarded. Goes through [applyText], so
+     * subclasses keep derived state in step - a number input's `value` follows the restored text.
+     *
+     * Never call this from a CHANGE handler: the change tracker re-baselines *after* its commit callback returns,
+     * which would overwrite the settled value with the one being rolled back.
+     */
+    internal fun settleText(value: String) {
+        applyText(value)
+        editState.caretIndex = text.length
+        editState.clearSelection()
+        editState.resetBlinkClock()
+        changeTracker.settle(currentEventValue())
+        persistState()
+        markRenderCommandsDirty()
+    }
+
     protected fun notifyUserValueChanged(previousValue: String) {
         val current = currentEventValue()
         if (!changeTracker.markInputChange(previousValue, current)) return
         postInput(this, current, currentParsedValue())
     }
 
-    internal override fun measureForLayout(ctx: UiMeasureContext, availableOuterWidth: Int?): Size {
-        return measureWithConstraint(ctx, availableOuterWidth)
-    }
+    internal override fun measureForLayout(ctx: UiMeasureContext, availableOuterWidth: Int?): Size =
+        measureWithConstraint(ctx, availableOuterWidth)
 
-    override fun measure(ctx: UiMeasureContext): Size {
-        return measureWithConstraint(ctx, null)
-    }
+    override fun measure(ctx: UiMeasureContext): Size = measureWithConstraint(ctx, null)
 
     private fun measureWithConstraint(ctx: UiMeasureContext, availableOuterWidth: Int?): Size {
         val lineHeight = resolveFontSize(ctx)
         lastMeasureText = { value -> measureText(ctx, value) }
         val display = if (text.isNotEmpty()) displayText() else placeholder
         val contentLimit = resolvedContentLimit(availableOuterWidth)
-        val naturalWidth = width ?: maxOf(measureText(ctx, display), minContentWidth)
+        // Reserved whether or not the input is focused, so the box does not jump by a column on focus and blur.
+        val naturalWidth = width ?: maxOf(measureText(ctx, display) + CARET_WIDTH, minContentWidth)
         val contentWidth = contentLimit?.let { minOf(it, naturalWidth) } ?: naturalWidth
         val contentHeight = height ?: lineHeight
         val totalWidth = contentWidth + padding.horizontal + border.horizontal
@@ -246,18 +278,53 @@ open class SingleLineInputNode(
         if (!showPlaceholder && focused && !styleDisabled && editState.isCaretVisible(caretBlinkPeriodMs)) {
             val caretBaseText = drawText.substring(0, editState.caretIndex.coerceIn(0, drawText.length))
             val caretX = innerX + measureText(ctx, caretBaseText)
-            out.add(RenderCommand.DrawRect(caretX, textY, 1, lineHeight, textColor))
+            out.add(RenderCommand.DrawRect(caretX, textY, CARET_WIDTH, lineHeight, textColor))
         }
 
         if (innerWidth > 0 && innerHeight > 0) {
             out.add(RenderCommand.PopClip)
         }
-
     }
 
     fun shouldCaptureTextSelectionDrag(mouseX: Int, mouseY: Int): Boolean {
         if (styleDisabled) return false
         return containsGlobalPoint(mouseX, mouseY)
+    }
+
+    override fun shouldCapturePointerDrag(mouseX: Int, mouseY: Int): Boolean =
+        shouldCaptureTextSelectionDrag(mouseX, mouseY) || super.shouldCapturePointerDrag(mouseX, mouseY)
+
+    override fun beginPointerCapture(mouseX: Int, mouseY: Int, button: MouseButton) {
+        if (button != MouseButton.LEFT || styleDisabled) return
+        if (isActiveSelectionDragTarget()) return
+        handlePointerDown(mouseX)
+    }
+
+    override fun continuePointerCapture(
+        mouseX: Int,
+        mouseY: Int,
+        mouseDX: Int,
+        mouseDY: Int,
+        button: MouseButton,
+    ) {
+        if (button != MouseButton.LEFT || styleDisabled || !isActiveSelectionDragTarget()) return
+        updateSelectionFromPointerDrag(mouseX)
+    }
+
+    override fun endPointerCapture(mouseX: Int, mouseY: Int, button: MouseButton) {
+        if (button != MouseButton.LEFT || !isActiveSelectionDragTarget()) return
+        clearActiveDrag()
+        if (!editState.hasSelection()) {
+            editState.clearSelection()
+        }
+        editState.resetBlinkClock()
+        persistState()
+    }
+
+    override fun cancelPointerCapture() {
+        if (isActiveSelectionDragTarget()) {
+            clearActiveDrag()
+        }
     }
 
     private fun handlePointerDown(mouseX: Int) {
@@ -345,7 +412,12 @@ open class SingleLineInputNode(
         return replaceRange(start, end, insert, recordUndo)
     }
 
-    private fun replaceRange(start: Int, end: Int, insert: String, recordUndo: Boolean = false): Boolean {
+    private fun replaceRange(
+        start: Int,
+        end: Int,
+        insert: String,
+        recordUndo: Boolean = false,
+    ): Boolean {
         val safeStart = start.coerceIn(0, text.length)
         val safeEnd = end.coerceIn(safeStart, text.length)
         val previous = currentEventValue()
@@ -365,8 +437,8 @@ open class SingleLineInputNode(
         return true
     }
 
-    private fun handleClipboardShortcut(event: KeyboardKeyDownEvent): Boolean {
-        return TextEditShortcutDispatcher.dispatch(
+    private fun handleClipboardShortcut(event: KeyboardKeyDownEvent): Boolean =
+        TextEditShortcutDispatcher.dispatch(
             event,
             TextShortcutCallbacks(
                 canCopy = allowClipboardCopy(),
@@ -391,28 +463,26 @@ open class SingleLineInputNode(
                     if (action != TextShortcutAction.COPY) {
                         persistState()
                     }
-                }
-            )
+                },
+            ),
         )
-    }
 
     private fun pushUndoSnapshot() {
         history.pushUndo(
             UndoSnapshot(
                 text = text,
                 caretIndex = editState.caretIndex,
-                selectionAnchor = editState.selectionAnchor
-            )
+                selectionAnchor = editState.selectionAnchor,
+            ),
         )
     }
 
-    private fun currentSnapshot(): UndoSnapshot {
-        return UndoSnapshot(
+    private fun currentSnapshot(): UndoSnapshot =
+        UndoSnapshot(
             text = text,
             caretIndex = editState.caretIndex,
-            selectionAnchor = editState.selectionAnchor
+            selectionAnchor = editState.selectionAnchor,
         )
-    }
 
     private fun undoLastEdit(): Boolean {
         val snapshot = history.undo(currentSnapshot()) ?: return false
@@ -436,17 +506,14 @@ open class SingleLineInputNode(
         return true
     }
 
-    private fun shouldRecordTypingUndo(ch: Char): Boolean {
-        return typingUndoGrouping.shouldRecord(ch, editState.hasSelection())
-    }
+    private fun shouldRecordTypingUndo(ch: Char): Boolean =
+        typingUndoGrouping.shouldRecord(ch, editState.hasSelection())
 
     private fun resetTypingUndoGroup() {
         typingUndoGrouping.reset()
     }
 
-    private fun selectedText(): String {
-        return TextEditOps.selectedText(text, editState)
-    }
+    private fun selectedText(): String = TextEditOps.selectedText(text, editState)
 
     private fun caretIndexFromMouseX(mouseX: Int): Int {
         val rendered = displayText()
@@ -469,9 +536,7 @@ open class SingleLineInputNode(
         return rendered.length
     }
 
-    private fun dragIdentity(): Any {
-        return TextEditOps.dragIdentity(key, this)
-    }
+    private fun dragIdentity(): Any = TextEditOps.dragIdentity(key, this)
 
     private fun isActiveSelectionDragTarget(): Boolean {
         val active = activeSelectionDragIdentity ?: return false
@@ -486,8 +551,8 @@ open class SingleLineInputNode(
                 caretIndex = editState.caretIndex,
                 selectionAnchor = editState.selectionAnchor,
                 undoHistory = history.undoHistory(),
-                redoHistory = history.redoHistory()
-            )
+                redoHistory = history.redoHistory(),
+            ),
         )
     }
 
@@ -503,6 +568,7 @@ open class SingleLineInputNode(
     override fun applyBackgroundColor(value: Int?) {
         if (value != null) {
             backgroundColor = value
+            focusedBackgroundColor = value
         }
     }
 
@@ -512,7 +578,18 @@ open class SingleLineInputNode(
         textColor = value
     }
 
-    internal fun syncEditablePropsFrom(template: SingleLineInputNode) {
+    /**
+     * Copies the template's presentation props and its controlled value onto this reused node.
+     *
+     * What it deliberately does **not** copy is the live editing session: caret index, selection anchor, blink
+     * clock, undo grouping and the dirty-since-focus flag all belong to the user's interaction, not to the
+     * template, so they survive the sync. That is the whole point of the `text` guard below - a template rebuilt
+     * with identical text must be a no-op.
+     *
+     * Subclasses override to add their own controlled state. Copy it verbatim from the template rather than
+     * re-deriving it, and let `super` run first so this guard keeps ownership of `text`.
+     */
+    internal open fun syncEditablePropsFrom(template: SingleLineInputNode) {
         placeholder = template.placeholder
         allowedChars = template.allowedChars
         minLength = template.minLength

@@ -6,8 +6,8 @@ import kotlin.ExperimentalStdlibApi
 import kotlin.reflect.typeOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -39,6 +39,43 @@ class ComponentHookRuntimeTests {
             assertTrue(count.created)
             assertEquals(0, count.entry.value)
         }
+    }
+
+    @Test
+    fun `library frames are positional without a key, keyed with one, and carry the framework flag`() {
+        val runtime = ComponentHookRuntime()
+        val owner = Any()
+
+        render(runtime, owner) {
+            withLibraryComponentInstance("plain") { }
+            withLibraryComponentInstance("plain") { }
+            withLibraryComponentInstance("dnd", key = "x", framework = true) { }
+        }
+
+        val components = runtime.inspectComponentTree().components
+        val paths = components.map { it.path }
+        assertTrue(paths.any { it.endsWith("plain[#0]") } && paths.any { it.endsWith("plain[#1]") }, "$paths")
+        assertTrue(components.single { it.path.endsWith("dnd[key=x]") }.framework, "the flag is forwarded")
+        assertFalse(components.single { it.path.endsWith("plain[#0]") }.framework)
+    }
+
+    @Test
+    fun `a library frame whose block throws is closed, and the render ends cleanly`() {
+        val runtime = ComponentHookRuntime()
+        val owner = Any()
+
+        render(runtime, owner) {
+            assertFailsWith<IllegalStateException> { withLibraryComponentInstance("boom") { error("boom") } }
+            withLibraryComponentInstance("after") { }
+        }
+
+        val paths =
+            runtime
+                .inspectComponentTree()
+                .components
+                .map { it.path }
+        val after = paths.single { it.endsWith("after[#0]") }
+        assertFalse(after.contains("boom"), "the thrown frame was left before the next one opened: $paths")
     }
 
     @Test
@@ -97,6 +134,61 @@ class ComponentHookRuntimeTests {
     }
 
     @Test
+    fun `component tree lists siblings in current render order, not creation order`() {
+        val runtime = ComponentHookRuntime()
+        val owner = Any()
+
+        render(runtime, owner) {
+            listOf("a", "b", "c").forEach { id -> withComponentInstance("row", key = id) { } }
+        }
+        assertEquals(
+            listOf("root", "row[key=a]", "row[key=b]", "row[key=c]"),
+            runtime
+                .inspectComponentTree()
+                .components
+                .map { it.path },
+        )
+
+        // Same three components, reordered. Their contexts are reused, so a map keyed by identity still holds them in
+        // creation order - the snapshot must not.
+        render(runtime, owner) {
+            listOf("c", "a", "b").forEach { id -> withComponentInstance("row", key = id) { } }
+        }
+        assertEquals(
+            listOf("root", "row[key=c]", "row[key=a]", "row[key=b]"),
+            runtime
+                .inspectComponentTree()
+                .components
+                .map { it.path },
+            "Components tab must follow the render, not the order the contexts were first created",
+        )
+    }
+
+    @Test
+    fun `component tree drops a sibling that stopped rendering and places a new one in render order`() {
+        val runtime = ComponentHookRuntime()
+        val owner = Any()
+
+        render(runtime, owner) {
+            listOf("a", "b").forEach { id -> withComponentInstance("row", key = id) { } }
+        }
+
+        render(runtime, owner) {
+            listOf("z", "a").forEach { id -> withComponentInstance("row", key = id) { } }
+        }
+        // A render's cleanup lands when it is committed, as the host does right after rendering.
+        runtime.commitPostRenderEffects()
+        assertEquals(
+            listOf("root", "row[key=z]", "row[key=a]"),
+            runtime
+                .inspectComponentTree()
+                .components
+                .map { it.path },
+            "A component that stopped rendering must disappear, and a new one must sort by where it rendered",
+        )
+    }
+
+    @Test
     fun `custom hook delegated scope contributes named nested path`() {
         val runtime = ComponentHookRuntime()
         val owner = Any()
@@ -118,9 +210,10 @@ class ComponentHookRuntimeTests {
 
         render(runtime, owner) {
             resolveNamedEntry(HookEntryKind.State, "count") { 0 }
-            val error = assertFailsWith<HookUsageException> {
-                resolveNamedEntry(HookEntryKind.State, "count") { 0 }
-            }
+            val error =
+                assertFailsWith<HookUsageException> {
+                    resolveNamedEntry(HookEntryKind.State, "count") { 0 }
+                }
             assertTrue(error.message?.contains("Duplicate hook path") == true)
         }
     }
@@ -131,9 +224,10 @@ class ComponentHookRuntimeTests {
         val owner = Any()
 
         render(runtime, owner) {
-            val error = assertFailsWith<HookUsageException> {
-                resolveDuplicateHookPathProbe()
-            }
+            val error =
+                assertFailsWith<HookUsageException> {
+                    resolveDuplicateHookPathProbe()
+                }
             assertEquals(error.message?.contains("Duplicate hook path"), true)
         }
     }
@@ -149,9 +243,10 @@ class ComponentHookRuntimeTests {
                 assertTrue(first.created)
                 first.entry.value = 5
 
-                val error = assertFailsWith<HookUsageException> {
-                    resolveStateHookFromHelper("count")
-                }
+                val error =
+                    assertFailsWith<HookUsageException> {
+                        resolveStateHookFromHelper("count")
+                    }
                 assertEquals(error.message?.contains("Duplicate hook path"), true)
             }
         }
@@ -175,9 +270,10 @@ class ComponentHookRuntimeTests {
         }
 
         render(runtime, owner) {
-            val error = assertFailsWith<HookUsageException> {
-                resolveNamedEntry(HookEntryKind.State, "shared") { 0 }
-            }
+            val error =
+                assertFailsWith<HookUsageException> {
+                    resolveNamedEntry(HookEntryKind.State, "shared") { 0 }
+                }
             assertTrue(error.message?.contains("Hook kind mismatch") == true)
         }
     }
@@ -212,9 +308,10 @@ class ComponentHookRuntimeTests {
 
         render(runtime, owner) {
             resolveNamedEntry(HookEntryKind.State, "useEffect#0") { 0 }
-            val error = assertFailsWith<HookUsageException> {
-                resolveUnnamedEntry(HookEntryKind.Custom, "useEffect") { Unit }
-            }
+            val error =
+                assertFailsWith<HookUsageException> {
+                    resolveUnnamedEntry(HookEntryKind.Custom, "useEffect") { Unit }
+                }
             assertTrue(error.message?.contains("Synthetic hook key collision") == true)
         }
     }
@@ -224,15 +321,17 @@ class ComponentHookRuntimeTests {
         val runtime = ComponentHookRuntime()
         val owner = Any()
 
-        val outsideRender = assertFailsWith<HookUsageException> {
-            runtime.enterCustomHookScope("counter")
-        }
+        val outsideRender =
+            assertFailsWith<HookUsageException> {
+                runtime.enterCustomHookScope("counter")
+            }
         assertTrue(outsideRender.message?.contains("outside active component render") == true)
 
         render(runtime, owner) {
-            val noScope = assertFailsWith<HookUsageException> {
-                leaveCustomHookScope()
-            }
+            val noScope =
+                assertFailsWith<HookUsageException> {
+                    leaveCustomHookScope()
+                }
             assertTrue(noScope.message?.contains("no active custom hook scope") == true)
         }
     }
@@ -244,29 +343,31 @@ class ComponentHookRuntimeTests {
         val owner = Any()
 
         render(runtime, owner) {
-            val value = resolveNamedTypedEntry(
-                kind = HookEntryKind.State,
-                delegateName = "counter",
-                signature = HookSignatures.state(typeOf<Int>()),
-                expectedRawType = CounterHolder::class.java
-            ) {
-                CounterHolder(0)
-            }
-            value.value.count = 7
-        }
-
-        val error = assertFailsWith<HookUsageException> {
-            render(runtime, owner) {
+            val value =
                 resolveNamedTypedEntry(
                     kind = HookEntryKind.State,
                     delegateName = "counter",
-                    signature = HookSignatures.state(typeOf<String>()),
-                    expectedRawType = CounterHolder::class.java
+                    signature = HookSignatures.state(typeOf<Int>()),
+                    expectedRawType = CounterHolder::class.java,
                 ) {
                     CounterHolder(0)
                 }
-            }
+            value.value.count = 7
         }
+
+        val error =
+            assertFailsWith<HookUsageException> {
+                render(runtime, owner) {
+                    resolveNamedTypedEntry(
+                        kind = HookEntryKind.State,
+                        delegateName = "counter",
+                        signature = HookSignatures.state(typeOf<String>()),
+                        expectedRawType = CounterHolder::class.java,
+                    ) {
+                        CounterHolder(0)
+                    }
+                }
+            }
 
         assertTrue(error.message?.contains("Hook signature mismatch") == true)
         assertTrue(error.message?.contains("counter") == true)
@@ -283,24 +384,25 @@ class ComponentHookRuntimeTests {
                 kind = HookEntryKind.Ref,
                 delegateName = "inputRef",
                 signature = HookSignatures.ref(typeOf<AlphaRefTarget>()),
-                expectedRawType = Ref::class.java
+                expectedRawType = Ref::class.java,
             ) {
                 RefObject<AlphaRefTarget>()
             }
         }
 
-        val error = assertFailsWith<HookUsageException> {
-            render(runtime, owner) {
-                resolveNamedTypedEntry(
-                    kind = HookEntryKind.Ref,
-                    delegateName = "inputRef",
-                    signature = HookSignatures.ref(typeOf<BetaRefTarget>()),
-                    expectedRawType = Ref::class.java
-                ) {
-                    RefObject<BetaRefTarget>()
+        val error =
+            assertFailsWith<HookUsageException> {
+                render(runtime, owner) {
+                    resolveNamedTypedEntry(
+                        kind = HookEntryKind.Ref,
+                        delegateName = "inputRef",
+                        signature = HookSignatures.ref(typeOf<BetaRefTarget>()),
+                        expectedRawType = Ref::class.java,
+                    ) {
+                        RefObject<BetaRefTarget>()
+                    }
                 }
             }
-        }
 
         assertTrue(error.message?.contains("Hook signature mismatch") == true)
         assertTrue(error.message?.contains("inputRef") == true)
@@ -321,7 +423,7 @@ class ComponentHookRuntimeTests {
                     kind = HookEntryKind.State,
                     delegateName = "branchValue",
                     signature = HookSignatures.state(typeOf<String>()),
-                    expectedRawType = BranchHolder::class.java
+                    expectedRawType = BranchHolder::class.java,
                 ) {
                     BranchHolder("s")
                 }
@@ -330,7 +432,7 @@ class ComponentHookRuntimeTests {
                     kind = HookEntryKind.State,
                     delegateName = "branchValue",
                     signature = HookSignatures.state(typeOf<Int>()),
-                    expectedRawType = BranchHolder::class.java
+                    expectedRawType = BranchHolder::class.java,
                 ) {
                     BranchHolder(1)
                 }
@@ -338,29 +440,30 @@ class ComponentHookRuntimeTests {
         }
 
         useStringBranch = true
-        val error = assertFailsWith<HookUsageException> {
-            render(runtime, owner) {
-                if (useStringBranch) {
-                    resolveNamedTypedEntry(
-                        kind = HookEntryKind.State,
-                        delegateName = "branchValue",
-                        signature = HookSignatures.state(typeOf<String>()),
-                        expectedRawType = BranchHolder::class.java
-                    ) {
-                        BranchHolder("s")
-                    }
-                } else {
-                    resolveNamedTypedEntry(
-                        kind = HookEntryKind.State,
-                        delegateName = "branchValue",
-                        signature = HookSignatures.state(typeOf<Int>()),
-                        expectedRawType = BranchHolder::class.java
-                    ) {
-                        BranchHolder(1)
+        val error =
+            assertFailsWith<HookUsageException> {
+                render(runtime, owner) {
+                    if (useStringBranch) {
+                        resolveNamedTypedEntry(
+                            kind = HookEntryKind.State,
+                            delegateName = "branchValue",
+                            signature = HookSignatures.state(typeOf<String>()),
+                            expectedRawType = BranchHolder::class.java,
+                        ) {
+                            BranchHolder("s")
+                        }
+                    } else {
+                        resolveNamedTypedEntry(
+                            kind = HookEntryKind.State,
+                            delegateName = "branchValue",
+                            signature = HookSignatures.state(typeOf<Int>()),
+                            expectedRawType = BranchHolder::class.java,
+                        ) {
+                            BranchHolder(1)
+                        }
                     }
                 }
             }
-        }
 
         assertTrue(error.message?.contains("Hook signature mismatch") == true)
         assertTrue(error.message?.contains("branchValue") == true)
@@ -373,29 +476,32 @@ class ComponentHookRuntimeTests {
         val owner = Any()
 
         render(runtime, owner) {
-            val value = resolveNamedTypedEntry(
-                kind = HookEntryKind.State,
-                delegateName = "counter",
-                signature = HookSignatures.state(typeOf<Int>()),
-                expectedRawType = CounterHolder::class.java
-            ) {
-                CounterHolder(0)
-            }
+            val value =
+                resolveNamedTypedEntry(
+                    kind = HookEntryKind.State,
+                    delegateName = "counter",
+                    signature = HookSignatures.state(typeOf<Int>()),
+                    expectedRawType = CounterHolder::class.java,
+                ) {
+                    CounterHolder(0)
+                }
             value.value.count = 42
         }
 
-        val attempts = renderWithHotReloadRecovery(runtime, owner) {
-            val value = resolveNamedTypedEntry(
-                kind = HookEntryKind.State,
-                delegateName = "counter",
-                signature = HookSignatures.state(typeOf<String>()),
-                expectedRawType = StringHolder::class.java
-            ) {
-                StringHolder("fresh")
+        val attempts =
+            renderWithHotReloadRecovery(runtime, owner) {
+                val value =
+                    resolveNamedTypedEntry(
+                        kind = HookEntryKind.State,
+                        delegateName = "counter",
+                        signature = HookSignatures.state(typeOf<String>()),
+                        expectedRawType = StringHolder::class.java,
+                    ) {
+                        StringHolder("fresh")
+                    }
+                assertTrue(value.created)
+                assertEquals("fresh", value.value.value)
             }
-            assertTrue(value.created)
-            assertEquals("fresh", value.value.value)
-        }
 
         assertEquals(2, attempts)
     }
@@ -422,7 +528,7 @@ class ComponentHookRuntimeTests {
         runtime: ComponentHookRuntime,
         owner: Any,
         mode: HookRenderSessionMode = HookRenderSessionMode.Normal,
-        block: ComponentHookRuntime.() -> Unit
+        block: ComponentHookRuntime.() -> Unit,
     ) {
         runtime.beginRender(owner, mode)
         try {
@@ -436,7 +542,7 @@ class ComponentHookRuntimeTests {
         runtime: ComponentHookRuntime,
         owner: Any,
         maxAttempts: Int = 8,
-        block: ComponentHookRuntime.() -> Unit
+        block: ComponentHookRuntime.() -> Unit,
     ): Int {
         var attempt = 0
         var lastWarning: HookHotReloadRemountException? = null
@@ -454,15 +560,15 @@ class ComponentHookRuntimeTests {
     }
 
     private data class CounterHolder(
-        var count: Int
+        var count: Int,
     )
 
     private data class StringHolder(
-        var value: String
+        var value: String,
     )
 
     private data class BranchHolder(
-        var value: Any
+        var value: Any,
     )
 
     private class AlphaRefTarget
@@ -474,7 +580,8 @@ class ComponentHookRuntimeTests {
         resolveNamedEntry(HookEntryKind.State, "count") { 0 }
     }
 
-    private fun ComponentHookRuntime.resolveStateHookFromHelper(name: String): ResolvedHookEntry {
-        return resolveNamedEntry(HookEntryKind.State, name) { 0 }
-    }
+    private fun ComponentHookRuntime.resolveStateHookFromHelper(name: String): ResolvedHookEntry =
+        resolveNamedEntry(HookEntryKind.State, name) {
+            0
+        }
 }

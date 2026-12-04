@@ -11,9 +11,16 @@ object FocusManager {
     private var focusedKey: Any? = null
     private var focusedPath: IntArray? = null
     private var lastRoot: DOMNode? = null
+    private var preservePointerFocusDepth: Int = 0
 
     /** Current focused node, if any. */
     fun focusedNode(): DOMNode? = focused
+
+    /** Current focused node when it belongs to the given physical DOM root. */
+    fun focusedNodeWithin(root: DOMNode): DOMNode? {
+        val currentFocus = focused ?: return null
+        return if (isSameOrAncestor(root, currentFocus)) currentFocus else null
+    }
 
     /** Returns true if the given node is focused. */
     fun isFocused(node: DOMNode): Boolean = focused === node
@@ -43,6 +50,54 @@ object FocusManager {
         }
     }
 
+    /** Resolves and requests focus from a node reference. */
+    fun requestFocusFrom(start: DOMNode?): Boolean {
+        val focusable = resolveFocusable(start) ?: return false
+        requestFocus(focusable)
+        return true
+    }
+
+    /**
+     * Re-resolves focus after [root]'s tree was reconciled, when the focused node belongs to that tree.
+     *
+     * Called from `DomTree.reconcileWith`, because reconciliation is what invalidates node identity - every surface
+     * that reconciles a retained tree needs this, and none of them should have to remember.
+     *
+     * Guarded deliberately: [retainFocus] *clears* focus it cannot find, so running it for a tree that does not
+     * hold focus would blur an editor on another surface. `updateRootReference` stays false so a secondary surface
+     * does not hijack the `lastRoot` that [requestFocusByKey] falls back on.
+     */
+    fun retainFocusWithin(root: DOMNode) {
+        retainFocusWithin(root, previousRoot = root)
+    }
+
+    /**
+     * Same, for a reconcile that may have **replaced the root object itself**.
+     *
+     * The guard asks whether focus belongs to the tree being reconciled, and after a root replacement the focused
+     * node's parent chain still reaches the *old* root - so checking only [root] would skip exactly the case
+     * retention exists for and leave focus dangling on a detached node.
+     */
+    fun retainFocusWithin(root: DOMNode, previousRoot: DOMNode) {
+        if (focusedNodeWithin(root) == null && focusedNodeWithin(previousRoot) == null) return
+        retainFocus(root, updateRootReference = false)
+    }
+
+    /**
+     * Blurs focus belonging to [root] when a press inside that surface resolved to no node at all.
+     *
+     * Container nodes are not hit-test targets, so most of a panel's body resolves to nothing; such a press posts
+     * no event, which means `EventBus`'s usual `updateFocusFromTarget` blur never runs and a focused editor keeps
+     * focus even though the user clicked away from it.
+     *
+     * Shares [retainFocusWithin]'s guard, for the same reason: a press that misses *this* surface must not blur an
+     * editor that belongs to another one.
+     */
+    fun blurFocusWithin(root: DOMNode) {
+        if (focusedNodeWithin(root) == null) return
+        clearFocus()
+    }
+
     /** Clears current focus. */
     fun clearFocus() {
         requestFocus(null)
@@ -60,6 +115,7 @@ object FocusManager {
 
     /** Updates focus from an event target. */
     fun updateFocusFromTarget(target: DOMNode?) {
+        if (preservePointerFocusDepth > 0) return
         val focusable = resolveFocusable(target)
         if (focusable != null) {
             requestFocus(focusable)
@@ -68,8 +124,33 @@ object FocusManager {
         }
     }
 
+    internal inline fun <T> preservePointerFocus(block: () -> T): T {
+        preservePointerFocusDepth += 1
+        return try {
+            block()
+        } finally {
+            preservePointerFocusDepth -= 1
+        }
+    }
+
+    /**
+     * Publishes the root that the no-root [requestFocusByKey] and [requestFocusFirstInSubtree] overloads search.
+     *
+     * Split out of [retainFocus] so a caller can keep the fallback root current without also running retention -
+     * `DsglScreenHost` must stamp on every application rebuild, but must *not* retain focus that belongs to another
+     * domain surface. Kept as the single writer of that reference.
+     */
+    fun setFallbackFocusRoot(root: DOMNode) {
+        lastRoot = root
+    }
+
     /**
      * Retains focus across rebuilds using node key or path.
+     *
+     * **Unscoped, and destructive when it misses.** It clears focus it cannot find, and on a keyless node it falls
+     * back to a positional path - so calling it with a root that does not own the focused node can move focus onto
+     * an unrelated node in that tree. Prefer [retainFocusWithin], which guards on ownership; this overload exists
+     * for the rebuild-into-a-freshly-built-tree case, where the focused node is re-found by key across root objects.
      */
     fun retainFocus(root: DOMNode) {
         retainFocus(root, updateRootReference = true)
@@ -77,7 +158,7 @@ object FocusManager {
 
     fun retainFocus(root: DOMNode, updateRootReference: Boolean) {
         if (updateRootReference) {
-            lastRoot = root
+            setFallbackFocusRoot(root)
         }
         val currentKey = focusedKey
         val currentPath = focusedPath
@@ -91,7 +172,7 @@ object FocusManager {
             focusCandidate = findByKey(root, currentKey)
         }
         if (focusCandidate == null && currentPath != null) {
-            focusCandidate = findByPath(root, currentPath)
+            focusCandidate = findByRebasedPath(root, currentPath)
         }
 
         if (focusCandidate != null && focusCandidate.focusable) {
@@ -107,6 +188,11 @@ object FocusManager {
     fun requestFocusByKey(key: Any?): Boolean {
         if (key == null) return false
         val root = lastRoot ?: return false
+        return requestFocusByKey(root, key)
+    }
+
+    fun requestFocusByKey(root: DOMNode, key: Any?): Boolean {
+        if (key == null) return false
         val target = findByKey(root, key) ?: return false
         val focusable = findFirstFocusable(target) ?: return false
         requestFocus(focusable)
@@ -116,6 +202,11 @@ object FocusManager {
     fun requestFocusFirstInSubtree(rootKey: Any?): Boolean {
         if (rootKey == null) return false
         val root = lastRoot ?: return false
+        return requestFocusFirstInSubtree(root, rootKey)
+    }
+
+    fun requestFocusFirstInSubtree(root: DOMNode, rootKey: Any?): Boolean {
+        if (rootKey == null) return false
         val subtree = findByKey(root, rootKey) ?: return false
         val focusable = findFirstFocusable(subtree) ?: return false
         requestFocus(focusable)
@@ -145,6 +236,25 @@ object FocusManager {
         return indices.toIntArray()
     }
 
+    /**
+     * Resolves a path recorded by [buildPath] against [root], which may itself be mounted inside a larger tree.
+     *
+     * [buildPath] can only measure from the absolute root, because that is the whole chain available when focus is
+     * taken. Retention, though, is handed whatever root a surface owns - the absolute root for the application tree,
+     * but a mounted subtree for every portal-hosted one, where the hook root sits under the panel and portal roots.
+     * Indexing an absolute path straight from such a subtree reads the wrong children, so [root]'s own prefix is
+     * stripped first. A path that does not carry that prefix was measured in a different tree and resolves to
+     * nothing here rather than to an unrelated node.
+     */
+    private fun findByRebasedPath(root: DOMNode, path: IntArray): DOMNode? {
+        val rootPath = buildPath(root)
+        if (path.size < rootPath.size) return null
+        for (depth in rootPath.indices) {
+            if (path[depth] != rootPath[depth]) return null
+        }
+        return findByPath(root, path.copyOfRange(rootPath.size, path.size))
+    }
+
     private fun findByPath(root: DOMNode, path: IntArray): DOMNode? {
         var current: DOMNode = root
         for (index in path) {
@@ -172,5 +282,14 @@ object FocusManager {
             if (found != null) return found
         }
         return null
+    }
+
+    private fun isSameOrAncestor(candidate: DOMNode, node: DOMNode?): Boolean {
+        var current = node
+        while (current != null) {
+            if (current === candidate) return true
+            current = current.parent
+        }
+        return false
     }
 }

@@ -11,13 +11,18 @@
 - `adapters/mc-forge-1-7-10/demo/`
   Demo mod and showcase window/sections used as real usage examples and manual playground.
 
+- `dsgl-compiler-plugin/`
+  Kotlin K2 compiler plugin that wraps `@UiComponent` functions in a component frame. See
+  [Devtools inspector and components](devtools-inspector.md).
+
 - `dsgl-hot-reload-agent/`
   Native Rust JVMTI agent submodule for hot-reload signaling. Built with Cargo, not with Gradle module tasks.
 
 ## `core/` structure
 
-- `src/main/kotlin/org/dreamfinity/dsgl/core/Dsl.kt`
-  Public DSL surface (`ui`, `UiScope`, element/component builders, style DSL access).
+- `src/main/kotlin/org/dreamfinity/dsgl/core/dsl/`
+  Public DSL surface (`ui`, `UiScope`, element/component builders, `StyleScope`, `ComponentProps`,
+  `@UiComponent`).
 
 - `src/main/kotlin/org/dreamfinity/dsgl/core/DsglWindow.kt`
   Window contract and hook render-session lifecycle bridge for hosts.
@@ -34,14 +39,17 @@
 - `src/main/kotlin/org/dreamfinity/dsgl/core/dom/`
   DOM node implementations, layout models, reconcile helpers, overflow/positioning behaviour.
 
-- `src/main/kotlin/org/dreamfinity/dsgl/core/overlay/`
-  Overlay layering/contracts and host-layer plumbing.
+- `src/main/kotlin/org/dreamfinity/dsgl/core/inspector/declarative/`
+  The in-game devtools inspector, itself written in the DSGL DSL and rendered in the System portal.
+
+- `src/main/kotlin/org/dreamfinity/dsgl/core/portal/`
+  Domain-surface and portal runtime contracts, portal hosts, and floating UI helpers.
 
 - `src/main/kotlin/org/dreamfinity/dsgl/core/components/`, `select/`, `contextmenu/`, `colorpicker/`, `dnd/`
   Higher-level public helpers and advanced interaction systems.
 
 - `src/test/kotlin/...`
-  Main regression coverage (hooks, layout, style, overlay/input, helper systems).
+  Main regression coverage (hooks, layout, style, domain/portal input, helper systems).
 
 ## `adapters/mc-forge-1-7-10/` structure
 
@@ -103,8 +111,8 @@
 
 ## Where should I change X?
 
-- DSL/API behaviour: start in `core/.../Dsl.kt` and relevant `core/hooks` or component package.
+- DSL/API behaviour: start in `core/.../dsl/` and relevant `core/hooks` or component package.
 - Runtime frame behaviour: start in `adapters/mc-forge-1-7-10/.../DsglScreenHost.kt` and `core/DomTree.kt`.
 - Style parsing/application: start in `core/style/`.
-- Overlay routing/ordering: start in `core/overlay/` plus host integration in `DsglScreenHost`.
+- Domain/portal routing and ordering: start in `core/portal/` plus host integration in `DsglScreenHost`.
 - Demo regressions/examples: `adapters/mc-forge-1-7-10/demo/src/main/kotlin/.../demo/sections`.

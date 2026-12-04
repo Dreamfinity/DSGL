@@ -144,10 +144,10 @@ object DsglClientHotkeys {
 
 ![img](images/quickstart-basic-screen.png)
 
-!!! note "Small overlay panel"
+!!! note "Debug domain panel"
 
-    You might mention a small overlay panel in the left bottom edge. It has debug-only functions and some 
-    information about the current window (overlays settings and immediate+sliding window FPS counter). 
+    You might notice a small debug panel in the left bottom edge. It has debug-only functions and some
+    information about the current window (domain-surface settings and immediate+sliding window FPS counter).
     It will be removed in the release (or at least hidden by default).
 
 ## 5) Compose reusable components
@@ -190,5 +190,10 @@ override fun render(): DomTree = ui {
 ```
 
 ![img](images/quickstart-reusable-component.png)
+
+Each call gets its own `count`, because the two instances have separate component identities. Inside the DSGL build
+you can also annotate the function with `@UiComponent` so it appears by name in the devtools Components tab - that
+plugin is not published for external consumers yet. See
+[Devtools inspector and components](devtools-inspector.md).
 
 Next: [State and reactivity](state-reactivity.md).

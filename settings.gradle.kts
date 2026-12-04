@@ -5,6 +5,13 @@ pluginManagement {
 
     fun isAdapterEnabled(name: String) = providers.gradleProperty("enable$name").orNull?.toBoolean() ?: false
 
+    val kotlinVersion: String by settings
+
+    plugins {
+        kotlin("jvm") version kotlinVersion
+        id("org.jetbrains.kotlin.plugin.serialization") version kotlinVersion
+    }
+
     repositories {
         maven(url = "https://maven.minecraftforge.net")
         gradlePluginPortal()
@@ -19,6 +26,7 @@ pluginManagement {
 rootProject.name = "dsgl"
 
 include(":core")
+include(":dsgl-compiler-plugin")
 
 if (isAdapterEnabled("MinecraftForge1710")) {
     include(":adapters:mc-forge-1-7-10")

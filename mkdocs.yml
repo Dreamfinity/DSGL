@@ -9,6 +9,7 @@ nav:
   - Core concepts:
       - State and reactivity: state-reactivity.md
       - Custom components: custom-components.md
+      - Devtools inspector and components: devtools-inspector.md
       - Hot-reload agent setup: hot-reload-agent.md
       - Cookbook: cookbook.md
       - Troubleshooting: troubleshooting.md

@@ -1,0 +1,90 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:CapabilityChecklistCatalog.kt$CapabilityChecklistCatalog$fun capabilitiesForSection(section: DemoSection): Set&lt;CapabilityId></ID>
+    <ID>CyclomaticComplexMethod:EventFormatting.kt$fun formatEventLine(hookName: String, event: Event, note: String? = null): String</ID>
+    <ID>CyclomaticComplexMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
+    <ID>LargeClass:ShowcaseWindow.kt$ShowcaseWindow : DsglWindow</ID>
+    <ID>LongMethod:CapabilityChecklistCatalog.kt$CapabilityChecklistCatalog$fun capabilitiesForSection(section: DemoSection): Set&lt;CapabilityId></ID>
+    <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$override fun render(): DomTree</ID>
+    <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$private fun prepareCascadeStylesheet()</ID>
+    <ID>LongMethod:ShowcaseWindow.kt$ShowcaseWindow$private fun prepareDemoStylesheet()</ID>
+    <ID>MagicNumber:AnimationsSection.kt$0.5f</ID>
+    <ID>MagicNumber:AnimationsSection.kt$0.65f</ID>
+    <ID>MagicNumber:AnimationsSection.kt$1.08f</ID>
+    <ID>MagicNumber:AnimationsSection.kt$12f</ID>
+    <ID>MagicNumber:AnimationsSection.kt$200</ID>
+    <ID>MagicNumber:AnimationsSection.kt$20f</ID>
+    <ID>MagicNumber:AnimationsSection.kt$220</ID>
+    <ID>MagicNumber:AnimationsSection.kt$260</ID>
+    <ID>MagicNumber:AnimationsSection.kt$8f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.19f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.28f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.29f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.31f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.41f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.45f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.46f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.52f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.73f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.82f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.88f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.8f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.91f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.96f</ID>
+    <ID>MagicNumber:ColorPickerSection.kt$0.9f</ID>
+    <ID>MagicNumber:DisplaySection.kt$0x00040401</ID>
+    <ID>MagicNumber:DisplaySection.kt$0x000A0A00</ID>
+    <ID>MagicNumber:DisplaySection.kt$0xFF3A4B60</ID>
+    <ID>MagicNumber:DisplaySection.kt$0xFF3D5873</ID>
+    <ID>MagicNumber:DisplaySection.kt$132L</ID>
+    <ID>MagicNumber:DisplaySection.kt$14</ID>
+    <ID>MagicNumber:DisplaySection.kt$20</ID>
+    <ID>MagicNumber:DisplaySection.kt$26</ID>
+    <ID>MagicNumber:DisplaySection.kt$6</ID>
+    <ID>MagicNumber:DragNDropWindow.kt$32</ID>
+    <ID>MagicNumber:EventFormatting.kt$118</ID>
+    <ID>MagicNumber:EventFormatting.kt$32</ID>
+    <ID>MagicNumber:FocusRebuildSection.kt$127</ID>
+    <ID>MagicNumber:HooksSection.kt$10007</ID>
+    <ID>MagicNumber:HooksSection.kt$5</ID>
+    <ID>MagicNumber:HooksSection.kt$5000</ID>
+    <ID>MagicNumber:InputEventsSection.kt$35L</ID>
+    <ID>MagicNumber:InputsGallerySection.kt$35L</ID>
+    <ID>MagicNumber:InputsGallerySection.kt$9</ID>
+    <ID>MagicNumber:InspectorSection.kt$0x22496699</ID>
+    <ID>MagicNumber:InspectorSection.kt$0x3338424F</ID>
+    <ID>MagicNumber:InspectorSection.kt$0x665A9CE0</ID>
+    <ID>MagicNumber:InspectorSection.kt$6</ID>
+    <ID>MagicNumber:LayoutDebugSection.kt$148L</ID>
+    <ID>MagicNumber:McFeaturesSection.kt$18</ID>
+    <ID>MagicNumber:McFeaturesSection.kt$20</ID>
+    <ID>MagicNumber:McFeaturesSection.kt$360.0</ID>
+    <ID>MagicNumber:McFeaturesSection.kt$360L</ID>
+    <ID>MagicNumber:McFeaturesSection.kt$5f</ID>
+    <ID>MagicNumber:McFeaturesSection.kt$89.0</ID>
+    <ID>MagicNumber:McFeaturesSection.kt$89L</ID>
+    <ID>MagicNumber:MsdfFontsSection.kt$15L</ID>
+    <ID>MagicNumber:MsdfFontsSection.kt$48</ID>
+    <ID>MagicNumber:MsdfFontsSection.kt$6</ID>
+    <ID>MagicNumber:MsdfFontsSection.kt$9L</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$0.35f</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$1.08f</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$12</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$13</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$14</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$15</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$17</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$18</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$180f</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$360f</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$40</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$5</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$50f</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$7</ID>
+    <ID>MagicNumber:ShowcaseWindow.kt$ShowcaseWindow$9</ID>
+    <ID>MagicNumber:TextWrapSection.kt$176L</ID>
+    <ID>TooManyFunctions:ShowcaseWindow.kt$ShowcaseWindow : DsglWindow</ID>
+  </CurrentIssues>
+</SmellBaseline>

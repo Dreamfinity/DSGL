@@ -6,11 +6,11 @@ Hook behaviour depends on the window render lifecycle and the per-window hook ru
 
 Practical rules:
 
-- Hook APIs are valid only inside a `UiScope` that belongs to a `DsglWindow` render session
-- In practice, call hooks from `ui { ... }` inside `DsglWindow.render()`
+- Hook APIs are valid only inside a `UiScope` that belongs to a `HookOwner` render session
+- In practice, call hooks from `ui { ... }` inside `DsglWindow.render()` (a `DsglWindow` is a `HookOwner`)
 - Calling hook APIs outside an active render session fails with a runtime error
-- Calling hook APIs from a `UiScope` not owned by a window (for example top-level `ui { ... }`) fails with:
-  `Hook APIs require a UiScope owned by a DsglWindow render session
+- Calling hook APIs from a `UiScope` not owned by a `HookOwner` (for example top-level `ui { ... }`) fails with:
+  `Hook APIs require a UiScope owned by a HookOwner render session.`
 
 ## Runtime ordering and identity rules
 
@@ -24,14 +24,88 @@ These rules are enforced by `ComponentHookRuntime` and tests:
 - For unkeyed inferred component siblings from the same invocation site, instance identity falls back to ordinal
   position in that parent scope
 - Reordering unkeyed siblings is position-sensitive: state follows position, not semantic item identity
+- To opt out, give the instance an explicit identity - a `key(id) { ... }` block at the call site, or the `key`
+  of a `ComponentProps` object it receives - and state follows the item instead. See
+  [Devtools inspector and components](devtools-inspector.md)
 - For storage-backed delegated hooks, hook path comes from delegated property name
 - For unnamed hooks (`useReducer`, `useEffect`, `useEffectEveryCommit`), hook path is synthetic (`useReducer#0`,
-  `useEffect#0`, ...), so call order inside a scope matters
+  `useEffect#0`, ...), so call order inside a scope matters - unless the call passes a `key`, which names the slot
+  instead (`useEffect[poll]`). See [Keyed unnamed hooks](#keyed-unnamed-hooks)
 - Duplicate hook paths inside one real component instance still fail loudly
 - Reusing the same hook path with a different kind/signature throws in normal runtime
 - In hot-reload mode, incompatible paths trigger subtree remount/reset instead of keeping stale hook state
 - Hook state/effects are dropped when that component subtree disappears from the DOM tree and reinitialized on
-  reappearance
+  reappearance - once the render it disappeared in is committed
+- A render the host discards - it threw, or a later step of the frame failed - does not drop the state of the
+  components it did not reach, nor the hooks a component had not reached yet: they keep their state and their running
+  effects. What the discarded render created - new components, new hooks - is dropped again. Values it already wrote
+  into existing state (for example `count = 5` executed before the failure) stay written
+- When the render itself threw, the host keeps showing its previous tree. When a step after reconcile failed, the new
+  tree is already on screen; the state it no longer uses is dropped at the next committed render
+- A hot-reload remount still resets its subtree immediately, even when that rebuild is discarded afterwards; until a
+  hot-reload rebuild is committed, later rebuilds keep remounting on a changed hook instead of failing on it
+
+### Hooks inside modals
+
+Each open modal of a `modalPortal` is its own component, `modal[<ModalSpec.key>]`, so the hooks its content calls
+belong to that modal:
+
+- two open modals can use the same hook names - their state is separate;
+- a modal keeps its state when a modal below it closes, or another one opens above it;
+- a modal's state resets when it closes, like any component that stops rendering;
+- `ModalSpec.key` must be unique among a portal's open modals - a duplicate throws `IllegalArgumentException`.
+
+The portal's own content - the block passed to `modalPortal` - is not part of any modal: its hooks resolve exactly as
+they would without the modals. And a modal's identity does not depend on that content - whether it calls hooks on a
+given render does not move the modal or reset its state.
+
+### Keyed unnamed hooks
+
+An unnamed hook takes its slot from call order. When one is called conditionally, every later one of the same kind
+moves onto the slot before it: a reducer reads another reducer's state, an effect takes over another effect's running
+state and cleanup. `useEffect` and `useEffectEveryCommit` share one sequence; when the shift puts one on the other's
+slot, the render fails with a signature mismatch instead. Give the later hooks - or all of them - a `key`, and each
+keeps its own slot:
+
+```kotlin
+@UiComponent
+fun UiScope.poller(live: Boolean, source: String) {
+    if (live) {
+        useEffectEveryCommit("heartbeat") { /* ... */ }
+    }
+    useEffect(source, key = "subscribe") {
+        val subscription = subscribe(source)
+        onDispose { subscription.close() }
+    }
+    val (count, dispatch) = useReducer(0, "count") { old: Int, action: Int -> old + action }
+}
+```
+
+Rules:
+
+- `useEffect(deps..., key = ...)`, `useEffectEveryCommit(key) { ... }` and `useReducer(initial, key) { ... }` are
+  overloads; calls without a key behave exactly as before. A keyed call takes no place in the positional sequence.
+- Any value can be a key - a string, an id such as `item.id`, an enum, a data class. The slot is named by the key's
+  `toString()`, so keys with equal text are one key: `1` and `"1"` name the same slot, as React's keys do. Dots are
+  fine: `"a.b"` and `1.5` are keys like any other.
+- A key whose class has no `toString()` of its own fails. Its text (`Item@1b6d3586`) is the instance, not its value,
+  so a key built anew on each render would start the hook afresh every time. That includes a plain `object`: make it a
+  `data object`. The check covers the key's own class only - objects inside a key, such as a `Pair`'s parts or a data
+  class's properties, need stable text too.
+- The key's text is non-blank, has no leading or trailing whitespace, and is unique within the component: keyed
+  `useEffect` and `useEffectEveryCommit` share one set of keys, keyed reducers another. A repeated key - including
+  `1` and `"1"` in the same render - fails with `Duplicate hook path`.
+- A key belongs to one hook: reusing it on the next render for the other effect kind, or for a reducer of another
+  state type, fails like any hook whose kind or signature changed.
+- A key names a slot; it does not keep the slot alive. A keyed hook the component stops calling is dropped at the next
+  commit - its effect cleaned up, its reducer state lost - and starts afresh when called again.
+- Switching a call between keyed and unkeyed moves it to a different slot: its effect is cleaned up and runs again,
+  its reducer state resets. The unkeyed hooks of the same kind after it shift too, as when a positional call is
+  removed - so key those as well, or switch them together.
+- **Keyed hooks called in a loop need a declared component.** In an unannotated helper, DSGL tells repeated calls of
+  the helper apart by the call site of their hooks, and a loop hits the same call site on every pass: each pass opens a
+  new inferred component, and a reorder moves the keys between them. Annotate the function with `@UiComponent`, as
+  above, or move the loop into one.
 
 ### Hooks that require delegated `by` usage
 
@@ -105,6 +179,8 @@ Caveats:
 
 - Dispatch triggers rebuild only when reducer returns a different value.
 - Incompatible reducer signature on the same path throws in normal runtime.
+- After a conditional reducer, pass a key - `useReducer(0, "count") { ... }` - or the reducer shifts onto the state of
+  the one before it. See [Keyed unnamed hooks](#keyed-unnamed-hooks).
 
 ### `useMemo`
 
@@ -198,8 +274,11 @@ Caveats:
 
 - Effect body runs only after successful `commitRenderBuild()`.
 - Dependency-change cleanup runs before rerun.
-- If render is discarded/aborted, effect body and rerun cleanup do not run for that attempt.
+- If render is discarded/aborted, effect body and rerun cleanup do not run for that attempt, and effects of the
+  components that render did not reach keep running untouched.
 - Cleanup runs on subtree disappearance and on `disposeHookRuntime()`.
+- After a conditional effect, pass a key - `useEffect(dep, key = "sync") { ... }` - or the effect shifts onto the
+  slot before it. See [Keyed unnamed hooks](#keyed-unnamed-hooks).
 
 ### `useEffectEveryCommit`
 
@@ -493,6 +572,10 @@ Persistence across rebuilds:
 Caveats:
 
 - Cleanup/unsubscribe runs on disappearance and hook runtime disposal.
+- Monitors have no key: they are positional among the monitors of the nearest `@UiComponent`, open modal or root,
+  including those called from unannotated helpers. A monitor called only conditionally before another one moves the
+  later one's subscription (it unsubscribes and subscribes again; its callbacks still refresh every render). Call
+  monitors unconditionally, or from a `@UiComponent` of their own.
 
 ### `reorderByDnD` utility
 
@@ -528,11 +611,13 @@ Persistence across rebuilds:
 
 ## Practical checklist
 
-- Keep hook calls deterministic for each component instance.
+- Keep hook calls deterministic for each component instance. Where an unnamed hook has to be conditional, key the
+  unnamed hooks after it.
 - Use stable keys/component identity where you expect state persistence.
 - For repeated unkeyed sibling component calls, expect ordinal fallback semantics and position-based rebinding on
-  reorder.
+  reorder. Wrap the call in `key(id) { ... }`, or pass a props object carrying a `key`, when you need state to
+  follow the item.
 - Use `by` for storage-backed hooks.
-- Treat DnD hooks as advanced descriptor APIs, not as a generic public overlay framework.
+- Treat DnD hooks as advanced descriptor APIs, not as a generic public portal/runtime framework.
 - For runtime behaviour details around rebuild triggers, see [State and reactivity](state-reactivity.md).
 

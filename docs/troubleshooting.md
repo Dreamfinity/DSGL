@@ -9,7 +9,7 @@ This page focuses on failures and confusing behaviour that are common in the cur
 Typical message:
 
 - `Hook usage outside active component render is not allowed.`
-- `Hook APIs require a UiScope owned by a DsglWindow render session.`
+- `Hook APIs require a UiScope owned by a HookOwner render session.`
 
 Why it happens:
 
@@ -59,7 +59,12 @@ What to do:
 - keep hook call structure deterministic per component
 - for repeated sibling custom components, keep item/component identity stable (keys where available)
 - for unkeyed repeated siblings, expect ordinal fallback and position-based state rebinding on reorder
+- to fix that, wrap the call in `key(id) { ... }` or pass a props object with a `key`; the Components tab shows the
+  bare `name` for positional instances and `name[yourKey]` once identity is explicit
 - keep keys stable and unique per rendered instance
+- keep each DnD `nodeKey` unique across everything a declared component renders: drag-and-drop hooks called from
+  unannotated helpers - or from several passes of a loop - all open their frames under the nearest `@UiComponent` or
+  open `modal[...]` (or `root`), so a key reused between two such helpers fails as a duplicate there
 - avoid conditional branches that reuse one delegated hook name for incompatible types
 
 For full runtime rules, see [Hooks](hooks.md).
@@ -104,17 +109,20 @@ If rules still do not affect node:
 - remember inline style has higher precedence than stylesheet rules
 - confirm pseudo-state (`:hover`, `:active`, etc.) is actually active at runtime
 
-## Overlay / popup input surprises
+## Portal / popup input surprises
 
-Input routing is layered, not flat:
+Input routing follows domain-surface priority, not a flat DOM tree:
 
-1. system overlay
-2. application overlay
-3. application DOM tree
+1. Debug portal
+2. Debug root
+3. System portal
+4. System root
+5. Application portal
+6. Application root
 
 Practical effect:
 
-- when a select/context menu/modal consumes pointer input, underlying app element will not receive that event
+- when a select/context menu/modal consumes pointer input from its owning portal, lower-priority surfaces will not receive that event
 - this is expected behaviour, not click-through failure
 
 Context menu caveat in current API:
